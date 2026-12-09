@@ -1,0 +1,413 @@
+"""
+Copyright:   © 2026 Magnata, Inc. All rights reserved.
+File:        db.py
+Author:      Sudha Mantri
+Company:     Magnata, Inc.
+Date:        2026-12-09
+Version:     1.0
+Description: LAYER 1: DATA. Everything that touches the SQLite file lives here.
+             No HTML and no web code. Every change is one transaction, and it
+             bumps a version number so open pages know to refresh.
+"""
+import json
+import os
+import re
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.environ.get("FAMILY_DB", os.path.join(ROOT, "data", "family.db"))
+UNDO_WINDOW = timedelta(minutes=5)
+KINDS = ("shop", "category", "project")
+COLORS = ["#e4572e", "#2e86ab", "#3bb273", "#f2a541", "#8e5cd9",
+          "#d6457a", "#17a2b8", "#7a8b99", "#c47f17", "#4361ee"]
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS people(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  color TEXT);
+CREATE TABLE IF NOT EXISTS tags(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  color TEXT,
+  kind TEXT NOT NULL DEFAULT 'category');   -- shop | category | project
+CREATE TABLE IF NOT EXISTS items(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  notes TEXT NOT NULL DEFAULT '',
+  quantity TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'listed' CHECK(status IN ('listed','needed')),
+  assigned_to INTEGER REFERENCES people(id) ON DELETE SET NULL,
+  requested_at TEXT,
+  requested_by INTEGER REFERENCES people(id) ON DELETE SET NULL,
+  request_note TEXT NOT NULL DEFAULT '',
+  due TEXT,
+  priority INTEGER,              -- 1 (top) .. 3, or NULL = none
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS item_tags(
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  PRIMARY KEY(item_id, tag_id));
+CREATE TABLE IF NOT EXISTS events(
+  id INTEGER PRIMARY KEY,
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,            -- needed | done | cancelled | assigned
+  by_person INTEGER REFERENCES people(id) ON DELETE SET NULL,
+  at TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  prev TEXT,                     -- item state before, for Undo
+  undone INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS events_item ON events(item_id, type, at);
+CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+INSERT OR IGNORE INTO meta VALUES('version','0');
+"""
+
+SNAP = ("status", "assigned_to", "requested_at", "requested_by", "request_note", "due")
+
+
+class UserError(Exception):
+    """A problem to show the person, e.g. 'Name is required'."""
+
+
+# ------------------------------------------------------------ basics
+
+def now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def connect():
+    os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
+    db = sqlite3.connect(DB_PATH, timeout=15, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("PRAGMA journal_mode=WAL")
+    return db
+
+
+def init():
+    db = connect()
+    db.executescript(SCHEMA)
+    # upgrade older files in place
+    if "kind" not in [r[1] for r in db.execute("PRAGMA table_info(tags)")]:
+        db.execute("ALTER TABLE tags ADD COLUMN kind TEXT NOT NULL DEFAULT 'category'")
+    if "priority" not in [r[1] for r in db.execute("PRAGMA table_info(items)")]:
+        db.execute("ALTER TABLE items ADD COLUMN priority INTEGER")
+    db.close()
+
+
+def prio(v):
+    """'1'..'3' -> 1..3; anything else -> None (no priority)."""
+    v = str(v or "").strip().lstrip("!")
+    return int(v) if v in ("1", "2", "3") else None
+
+
+def due_or_none(v):
+    v = str(v or "").strip()
+    return v if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) else None
+
+
+@contextmanager
+def tx(db):
+    """One change = one transaction, and the version goes up by one."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+        db.execute("UPDATE meta SET v=CAST(v AS INTEGER)+1 WHERE k='version'")
+        db.execute("COMMIT")
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+
+
+def clean(s, field="Name", max_len=200, required=True):
+    s = re.sub(r"\s+", " ", str(s or "")).strip()[:max_len]
+    if required and not s:
+        raise UserError(f"{field} is required.")
+    return s
+
+
+def rows(cur):
+    return [dict(r) for r in cur.fetchall()]
+
+
+def version(db):
+    return int(db.execute("SELECT v FROM meta WHERE k='version'").fetchone()[0])
+
+
+# ------------------------------------------------------------ reading
+
+def load(db):
+    """Everything the pages need, in one go (a family list is small)."""
+    items = rows(db.execute("""
+      SELECT i.*,
+        (SELECT group_concat(tag_id) FROM item_tags WHERE item_id=i.id) AS tag_ids,
+        (SELECT at FROM events e WHERE e.item_id=i.id AND e.type='done' AND e.undone=0
+           ORDER BY at DESC, id DESC LIMIT 1) AS last_done_at,
+        (SELECT by_person FROM events e WHERE e.item_id=i.id AND e.type='done' AND e.undone=0
+           ORDER BY at DESC, id DESC LIMIT 1) AS last_done_by,
+        (SELECT id FROM events e WHERE e.item_id=i.id AND e.type='done' AND e.undone=0
+           ORDER BY at DESC, id DESC LIMIT 1) AS last_done_id
+      FROM items i ORDER BY name COLLATE NOCASE"""))
+    for it in items:
+        it["tag_ids"] = [int(x) for x in (it["tag_ids"] or "").split(",") if x]
+    people = rows(db.execute("SELECT * FROM people ORDER BY name COLLATE NOCASE"))
+    tags = rows(db.execute("SELECT * FROM tags ORDER BY name COLLATE NOCASE"))
+    cleared = db.execute("SELECT v FROM meta WHERE k='cleared_at'").fetchone()
+    return {"items": items, "people": people, "tags": tags,
+            "person": {p["id"]: p for p in people}, "tag": {t["id"]: t for t in tags},
+            "version": version(db), "cleared_at": cleared["v"] if cleared else ""}
+
+
+def clear_bought(db):
+    """'Clear bought': crossed-out items bought before now leave the Needed list."""
+    db.execute("INSERT OR REPLACE INTO meta VALUES('cleared_at', ?)", (now(),))
+
+
+def get_item(db, item_id):
+    r = db.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+    if not r:
+        raise UserError("That item no longer exists.")
+    return dict(r)
+
+
+def history(db, item_id):
+    return rows(db.execute(
+        "SELECT id,type,by_person,at,note FROM events WHERE item_id=? AND undone=0 "
+        "ORDER BY at DESC, id DESC LIMIT 200", (item_id,)))
+
+
+def done_since(db, tag, since_utc):
+    """Items with this tag checked off since a time (for 'Got today' in shop mode)."""
+    return rows(db.execute(
+        "SELECT e.id, e.at, e.by_person, i.name, i.id AS item_id FROM events e "
+        "JOIN items i ON i.id=e.item_id JOIN item_tags t ON t.item_id=i.id "
+        "WHERE t.tag_id=? AND e.type='done' AND e.undone=0 AND e.at>=? ORDER BY e.at DESC",
+        (tag, since_utc)))
+
+
+# ------------------------------------------------------------ helpers for writes
+
+def tag_id(db, name, kind=None):
+    """Find or make a label. kind: 'shop' (Costco…), 'category' (Vegetables…) or 'project' (Wedding…)."""
+    name = clean(name, "Name", 60)
+    r = db.execute("SELECT id FROM tags WHERE name=?", (name,)).fetchone()
+    if r:
+        return r["id"]
+    n = db.execute("SELECT COUNT(*) FROM tags").fetchone()[0]
+    return db.execute("INSERT INTO tags(name,color,kind) VALUES(?,?,?)",
+                      (name, COLORS[n % len(COLORS)], kind if kind in KINDS else "category")).lastrowid
+
+
+def person_or_none(db, pid):
+    if pid in (None, "", "0", 0):
+        return None
+    r = db.execute("SELECT id FROM people WHERE id=?", (int(pid),)).fetchone()
+    return r["id"] if r else None
+
+
+def add_tags(db, item_id, names, kind=None):
+    for n in names or []:
+        if clean(n, required=False):
+            db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tag_id(db, n, kind)))
+
+
+def log(db, item_id, typ, person, note="", prev=None):
+    return db.execute(
+        "INSERT INTO events(item_id,type,by_person,at,note,prev) VALUES(?,?,?,?,?,?)",
+        (item_id, typ, person, now(), note or "", json.dumps(prev) if prev else None)).lastrowid
+
+
+def snapshot(item):
+    return {k: item[k] for k in SNAP}
+
+
+# ------------------------------------------------------------ item actions
+# Each returns a list of event ids (for Undo).
+
+def add_item(db, name, tags=(), assigned_to=None, need=False, person=None, note="",
+             priority=None, due=None, quantity=None):
+    """Add an item, or reuse it if the name already exists (never duplicates)."""
+    name = clean(name)
+    r = db.execute("SELECT id FROM items WHERE name=?", (name,)).fetchone()
+    if r:
+        item_id = r["id"]
+        db.execute("UPDATE items SET archived=0 WHERE id=?", (item_id,))
+    else:
+        item_id = db.execute("INSERT INTO items(name,created_at) VALUES(?,?)",
+                             (name, now())).lastrowid
+    add_tags(db, item_id, tags)
+    who = person_or_none(db, assigned_to)
+    if who:
+        db.execute("UPDATE items SET assigned_to=? WHERE id=?", (who, item_id))
+    if prio(priority):
+        db.execute("UPDATE items SET priority=? WHERE id=?", (prio(priority), item_id))
+    evs = need_item(db, item_id, person, note, due_or_none(due), quantity) if need else []
+    return item_id, evs
+
+
+def need_item(db, item_id, person, note="", due=None, quantity=None):
+    it = get_item(db, item_id)
+    if quantity is not None and clean(quantity, max_len=50, required=False):
+        db.execute("UPDATE items SET quantity=? WHERE id=?", (clean(quantity, max_len=50), item_id))
+    if it["status"] == "needed":
+        return []                        # already needed: never a duplicate
+    db.execute("UPDATE items SET status='needed', requested_at=?, requested_by=?, "
+               "request_note=?, due=?, archived=0 WHERE id=?",
+               (now(), person, clean(note, max_len=300, required=False), due or None, item_id))
+    return [log(db, item_id, "needed", person, note, snapshot(it))]
+
+
+def done_item(db, item_id, person):
+    it = get_item(db, item_id)
+    db.execute("UPDATE items SET status='listed', requested_at=NULL, requested_by=NULL, "
+               "request_note='', due=NULL, assigned_to=NULL WHERE id=?", (item_id,))
+    return [log(db, item_id, "done", person, "", snapshot(it))]
+
+
+def cancel_item(db, item_id, person):
+    it = get_item(db, item_id)
+    if it["status"] != "needed":
+        return []
+    db.execute("UPDATE items SET status='listed', requested_at=NULL, requested_by=NULL, "
+               "request_note='', due=NULL WHERE id=?", (item_id,))
+    return [log(db, item_id, "cancelled", person, "", snapshot(it))]
+
+
+def assign_item(db, item_id, assigned_to, person):
+    it = get_item(db, item_id)
+    new = person_or_none(db, assigned_to)
+    if new == it["assigned_to"]:
+        return []
+    db.execute("UPDATE items SET assigned_to=? WHERE id=?", (new, item_id))
+    return [log(db, item_id, "assigned", person, str(new or ""), snapshot(it))]
+
+
+def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
+              priority=None, due=None, new_shops=(), new_cats=(), new_projects=()):
+    get_item(db, item_id)
+    name = clean(name)
+    if db.execute("SELECT 1 FROM items WHERE name=? AND id<>?", (name, item_id)).fetchone():
+        raise UserError(f'"{name}" already exists. Pick another name.')
+    db.execute("UPDATE items SET name=?, quantity=?, notes=?, priority=?, due=? WHERE id=?",
+               (name, clean(quantity, max_len=60, required=False),
+                clean(notes, max_len=1000, required=False), prio(priority), due_or_none(due), item_id))
+    db.execute("DELETE FROM item_tags WHERE item_id=?", (item_id,))
+    add_tags(db, item_id, tags)
+    add_tags(db, item_id, new_shops, "shop")
+    add_tags(db, item_id, new_cats, "category")
+    add_tags(db, item_id, new_projects, "project")
+    return assign_item(db, item_id, assigned_to, person)
+
+
+def archive_item(db, item_id, archived):
+    get_item(db, item_id)
+    db.execute("UPDATE items SET archived=? WHERE id=?", (1 if archived else 0, item_id))
+    return []
+
+
+def delete_item(db, item_id):
+    db.execute("DELETE FROM items WHERE id=?", (item_id,))
+    return []
+
+
+def undo(db, event_ids):
+    cutoff = (datetime.now(timezone.utc) - UNDO_WINDOW).strftime("%Y-%m-%dT%H:%M:%SZ")
+    n = 0
+    for eid in sorted(event_ids, reverse=True):
+        ev = db.execute("SELECT * FROM events WHERE id=? AND undone=0", (eid,)).fetchone()
+        if not ev or not ev["prev"] or ev["at"] < cutoff:
+            continue
+        prev = json.loads(ev["prev"])
+        db.execute(f"UPDATE items SET {', '.join(k + '=?' for k in SNAP)} WHERE id=?",
+                   (*[prev.get(k) for k in SNAP], ev["item_id"]))
+        db.execute("UPDATE events SET undone=1 WHERE id=?", (eid,))
+        n += 1
+    if not n:
+        raise UserError("Too late to undo (5 minutes).")
+    return n
+
+
+def bulk_tags(db, item_ids, remove_tag, add_tag):
+    for item_id in item_ids:
+        if remove_tag:
+            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id=?", (item_id, remove_tag))
+        if add_tag:
+            add_tags(db, item_id, [add_tag])
+
+
+# ------------------------------------------------------------ tags
+
+def rename_tag(db, tid, name):
+    name = clean(name, "Tag", 60)
+    other = db.execute("SELECT id FROM tags WHERE name=? AND id<>?", (name, tid)).fetchone()
+    if other:   # renaming onto an existing tag merges the two
+        db.execute("INSERT OR IGNORE INTO item_tags SELECT item_id, ? FROM item_tags WHERE tag_id=?",
+                   (other["id"], tid))
+        db.execute("DELETE FROM tags WHERE id=?", (tid,))
+        return "merged"
+    db.execute("UPDATE tags SET name=? WHERE id=?", (name, tid))
+    return "renamed"
+
+
+def set_tag_kind(db, tid, kind):
+    db.execute("UPDATE tags SET kind=? WHERE id=?", (kind if kind in KINDS else "category", tid))
+
+
+def delete_tag(db, tid):
+    db.execute("DELETE FROM tags WHERE id=?", (tid,))
+
+
+def need_all(db, tid, person):
+    ids = [r[0] for r in db.execute(
+        "SELECT i.id FROM items i JOIN item_tags t ON t.item_id=i.id "
+        "WHERE t.tag_id=? AND i.archived=0 AND i.status='listed'", (tid,))]
+    return [e for i in ids for e in need_item(db, i, person)]
+
+
+# ------------------------------------------------------------ people
+
+def add_person(db, name):
+    name = clean(name, "Name", 40)
+    r = db.execute("SELECT id FROM people WHERE name=?", (name,)).fetchone()
+    if r:
+        return r["id"]
+    n = db.execute("SELECT COUNT(*) FROM people").fetchone()[0]
+    return db.execute("INSERT INTO people(name,color) VALUES(?,?)",
+                      (name, COLORS[(n + 3) % len(COLORS)])).lastrowid
+
+
+def rename_person(db, pid, name):
+    name = clean(name, "Name", 40)
+    if db.execute("SELECT 1 FROM people WHERE name=? AND id<>?", (name, pid)).fetchone():
+        raise UserError(f'"{name}" already exists.')
+    db.execute("UPDATE people SET name=? WHERE id=?", (name, pid))
+
+
+def delete_person(db, pid):
+    db.execute("DELETE FROM people WHERE id=?", (pid,))
+
+
+# ------------------------------------------------------------ backup
+
+TABLES = ("people", "tags", "items", "item_tags", "events")
+
+
+def export_all(db):
+    out = {"format": "family-list/1", "exported_at": now()}
+    for t in TABLES:
+        out[t] = rows(db.execute(f"SELECT * FROM {t} ORDER BY rowid"))
+    return out
+
+
+def import_all(db, data):
+    if db.execute("SELECT COUNT(*) FROM items").fetchone()[0]:
+        raise UserError("The database already has items. Import only into an empty one.")
+    with tx(db):
+        for t in TABLES:
+            for r in data.get(t, []):
+                cols = list(r)
+                db.execute(f"INSERT INTO {t}({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
+                           [r[c] for c in cols])

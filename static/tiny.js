@@ -1,0 +1,64 @@
+/**
+ * Copyright:   © 2026 Magnata, Inc. All rights reserved.
+ * File:        tiny.js
+ * Author:      Sudha Mantri
+ * Company:     Magnata, Inc.
+ * Date:        2026-12-09
+ * Version:     1.0
+ * Description: Small extras only. The app works fully without this file.
+ *                1. Refresh when someone else changes the list (checks every 10s)
+ *                2. Remember which groups you collapsed
+ *                3. Fade the "Done ✓ / Undo" message after 10 seconds
+ */
+(function () {
+  // 1. live refresh: only when nobody is typing and no "Are you sure?" box is open
+  var v = document.body.dataset.version;
+  setInterval(function () {
+    if (document.hidden || document.querySelector(".confirm") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    fetch("/version").then(function (r) { return r.text(); }).then(function (now) {
+      if (now && now !== v) location.reload();
+    }).catch(function () {});
+  }, 10000);
+
+  // 2. collapsed groups
+  var closed = JSON.parse(localStorage.getItem("closed") || "[]");
+  document.querySelectorAll("details[data-k]").forEach(function (d) {
+    if (closed.indexOf(d.dataset.k) >= 0) d.open = false;
+    d.addEventListener("toggle", function () {
+      closed = closed.filter(function (k) { return k !== d.dataset.k; });
+      if (!d.open) closed.push(d.dataset.k);
+      localStorage.setItem("closed", JSON.stringify(closed));
+    });
+  });
+
+  // 4. search as you type: swap in the results without pressing Go
+  var box = document.querySelector('main form input[name="q"]');
+  if (box) {
+    var main = document.querySelector("main"), form = box.form, home = location.pathname === "/" && !box.value ? location.href : "/";
+    var keep = function (el) { return el.matches("header.hero, nav.tabbar") || el.contains(el.ownerDocument.querySelector('main form input[name="q"]')); };
+    var timer, last = box.value;
+    box.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var q = box.value.trim();
+        if (q === last) return;
+        last = q;
+        var url = q ? "/?q=" + encodeURIComponent(q) : home;
+        fetch(url).then(function (r) { return r.text(); }).then(function (html) {
+          if (box.value.trim() !== q) return;          // typed more meanwhile
+          var doc = new DOMParser().parseFromString(html, "text/html");
+          Array.prototype.slice.call(main.children).forEach(function (el) { if (!keep(el)) el.remove(); });
+          var bar = main.querySelector("nav.tabbar");
+          Array.prototype.slice.call(doc.querySelector("main").children).forEach(function (el) {
+            if (!keep(el)) main.insertBefore(document.importNode(el, true), bar);
+          });
+          history.replaceState(null, "", url);
+        }).catch(function () {});
+      }, 200);
+    });
+  }
+
+  // 3. message fades
+  var note = document.querySelector("[data-fade]");
+  if (note) setTimeout(function () { note.classList.add("gone"); setTimeout(function () { note.remove(); }, 700); }, 10000);
+})();

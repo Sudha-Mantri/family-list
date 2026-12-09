@@ -1,0 +1,10 @@
+# the family's data never goes to git
+data/
+*.db
+*.db-wal
+*.db-shm
+backup*.json
+
+__pycache__/
+*.pyc
+.DS_Store
