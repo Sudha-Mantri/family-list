@@ -144,8 +144,14 @@ def act(conn, req, path):
                                    req.f1("assigned_to"), me,
                                    priority=req.f1("priority"), due=req.f1("due"),
                                    new_tags={k[4:]: v[0].split(",") for k, v in req.form.items()
-                                             if k.startswith("new_")})
+                                             if k.startswith("new_")},
+                                   organic=req.f1("organic") == "1")
                 return back_to(req, "Saved ✓", evs)
+            if what == "rename":
+                return back_to(req, f"Renamed to {db.rename_item(conn, item_id, req.f1('name'))}")
+            if what == "organic":
+                return back_to(req, f"{name}: organic 🌿" if db.toggle_organic(conn, item_id)
+                               else f"{name}: not organic")
             if what in ("archive", "unarchive"):
                 db.archive_item(conn, item_id, what == "archive")
                 return back_to(req, f"{name} archived" if what == "archive" else f"{name} is back")

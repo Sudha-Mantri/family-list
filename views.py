@@ -144,11 +144,11 @@ def due_badge(it):
     d = days_left(it)
     if d is None:
         return ""
-    date = due_text(it["due"])
-    text = (f"late, {date}" if d < 0 else f"today, {date}" if d == 0
-            else f"tomorrow, {date}" if d == 1 else date)
+    due = datetime.strptime(it["due"], "%Y-%m-%d")
+    text = f"{due.day} {due:%b}" + (f" {due.year}" if due.year != datetime.now().year else "")  # e.g. 16 Dec
+    # (color says how close it is: orange = within 2 days, red = late)
     cls = "over" if d < 0 else "soon" if d <= SOON else ""
-    return f'<b class="needby {cls}" title="Needed by">📅 {h(text)}</b>'
+    return f'<b class="needby {cls}" title="Needed by">{h(text)}</b>'
 
 
 def pri_badge(it):
@@ -359,7 +359,18 @@ def item_confirm(kind, it, back):
     return confirm(f'/item/{it["id"]}/done', back, f'Got <b>{h(it["name"])}</b>?', "Yes, got it ✓")
 
 
-def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None):
+def item_tools(it, back):
+    """Small row tools on the Items tab: ✎ quick rename, 🌿 organic on/off."""
+    return (f'<form class="one" method="post" action="/item/{it["id"]}/rename">{hidden("back", back)}'
+            f'{hidden("name", it["name"])}<button class="tool" data-rename="{h(it["name"])}" '
+            f'title="Rename" aria-label="Rename {h(it["name"])}">✎</button></form>'
+            f'<form class="one" method="post" action="/item/{it["id"]}/organic">{hidden("back", back)}'
+            f'<button class="tool leaf{" on" if it.get("organic") else ""}" title="Organic" '
+            f'aria-label="Organic: {h(it["name"])}">🌿</button></form>')
+
+
+def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None, hide_owner=False,
+             tools=False):
     needed = it["status"] == "needed"
     kind = "done" if needed else "need"
     anchor = f'i{it["id"]}'
@@ -368,7 +379,10 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None)
     tags = sorted((data["tag"][t] for t in it["tag_ids"] if t in data["tag"] and t != hide_tag),
                   key=lambda t: (order.get(t["kind"], 99), t["name"].lower()))
     chips = "".join(chip(t["name"], t["color"]) for t in tags)
-    tail = pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
+    owner = data["person"].get(it["assigned_to"])
+    if owner and not hide_owner:          # the Family tag: who is getting it (last, like its type)
+        chips += chip(owner["name"], owner["color"])
+    tail = (' <span class="organic" title="Organic">🌿</span>' if it.get("organic") else "") + pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
                    (h(it["quantity"]) if it["quantity"] else "", "(archived)" if it["archived"] else "") if x)
     if select:
         lead, act = (f'<input type="checkbox" class="pick" name="item" value="{it["id"]}" form="bulk" '
@@ -381,6 +395,8 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None)
                f'<input name="quantity" value="{h(it["quantity"])}" placeholder="qty" maxlength="50" '
                f'aria-label="How much {h(it["name"])}" autocomplete="off">'
                f'<button class="act need" aria-label="Need it: {h(it["name"])}">＋</button></form>')
+        if tools:
+            act = item_tools(it, back) + act
     elif needed:
         # One tap each: ✕ = not needed anymore, ✓ = bought it. Undo shows afterwards.
         lead = ""
@@ -477,9 +493,8 @@ def tag_types(data):
 
 def groups(data):
     """Group-by choices: every tag type, Family (people), Priority, None."""
-    fam = next((t["name"] for t in data["types"] if t["special"]), "Family")
     return [(t["key"], t["name"]) for t in tag_types(data)] + \
-        [("person", fam), ("priority", "Priority"), ("none", "None")]
+        [("person", "Owner"), ("priority", "Priority"), ("none", "None")]
 
 
 def group_items(items, group, data, tf):
@@ -571,7 +586,8 @@ def home(req, data):
             extra += btn_link(f"/shop/{shop_tid}", "🛒", "gshop")
         tag_group = group in {t["key"] for t in tag_types(data)}
         hide = int(key.rsplit("-", 1)[1]) if tag_group and key.rsplit("-", 1)[-1].isdigit() else None
-        body.append(list_box(rows(data, its, ask, shown, back, select=select, hide_tag=hide),
+        body.append(list_box(rows(data, its, ask, shown, back, select=select, hide_tag=hide,
+                                  hide_owner=group == "person" or view == "mine", tools=view == "all"),
                              title, f"{group}:{key}" if key else "", color, extra))
     n_today = bought_today(data)
     if n_today and view != "all":
@@ -720,6 +736,8 @@ def item_page(req, data, it, events):
             f'<label>Name <input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
             f'<div class="two"><label>How much <input name="quantity" value="{h(it["quantity"])}" placeholder="2 lbs" '
             f'maxlength="60"></label><label>Who gets it <select name="assigned_to">{people}</select></label></div>'
+            f'<label class="check"><input type="checkbox" name="organic" value="1"'
+            f'{" checked" if it.get("organic") else ""}> 🌿 Organic</label>'
             f'<div class="two"><label>Finish by <input type="date" name="due" value="{h(it["due"] or "")}"></label>'
             f'<label>Priority <select name="priority">{popts}</select></label></div>'
             f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="the vine ones">'

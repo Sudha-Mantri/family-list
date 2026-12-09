@@ -82,6 +82,18 @@
     });
   }
 
+  // 6. ✎ quick rename: ask for the new name, then send the form
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-rename]");
+    if (!b) return;
+    e.preventDefault();
+    var n = window.prompt("Rename to:", b.dataset.rename);
+    if (n && n.trim() && n.trim() !== b.dataset.rename) {
+      b.form.querySelector('input[name="name"]').value = n.trim();
+      b.form.submit();
+    }
+  });
+
   // 3. message fades
   var note = document.querySelector("[data-fade]");
   if (note) setTimeout(function () { note.classList.add("gone"); setTimeout(function () { note.remove(); }, 700); }, 10000);

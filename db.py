@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS items(
   request_note TEXT NOT NULL DEFAULT '',
   due TEXT,
   priority INTEGER,              -- 1 (top) .. 3, or NULL = none
+  organic INTEGER NOT NULL DEFAULT 0,
   archived INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS item_tags(
@@ -113,6 +114,8 @@ def init():
         db.execute("ALTER TABLE tags ADD COLUMN kind TEXT NOT NULL DEFAULT 'category'")
     if "priority" not in [r[1] for r in db.execute("PRAGMA table_info(items)")]:
         db.execute("ALTER TABLE items ADD COLUMN priority INTEGER")
+    if "organic" not in [r[1] for r in db.execute("PRAGMA table_info(items)")]:
+        db.execute("ALTER TABLE items ADD COLUMN organic INTEGER NOT NULL DEFAULT 0")
     db.close()
 
 
@@ -325,15 +328,32 @@ def assign_item(db, item_id, assigned_to, person):
     return [log(db, item_id, "assigned", person, str(new or ""), snapshot(it))]
 
 
-def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
-              priority=None, due=None, new_tags=None):
+def rename_item(db, item_id, name):
+    """Quick rename (the ✎ on a row)."""
     get_item(db, item_id)
     name = clean(name)
     if db.execute("SELECT 1 FROM items WHERE name=? AND id<>?", (name, item_id)).fetchone():
         raise UserError(f'"{name}" already exists. Pick another name.')
-    db.execute("UPDATE items SET name=?, quantity=?, notes=?, priority=?, due=? WHERE id=?",
+    db.execute("UPDATE items SET name=? WHERE id=?", (name, item_id))
+    return name
+
+
+def toggle_organic(db, item_id):
+    """The 🌿 on a row: organic on/off."""
+    db.execute("UPDATE items SET organic=1-organic WHERE id=?", (item_id,))
+    return bool(get_item(db, item_id)["organic"])
+
+
+def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
+              priority=None, due=None, new_tags=None, organic=False):
+    get_item(db, item_id)
+    name = clean(name)
+    if db.execute("SELECT 1 FROM items WHERE name=? AND id<>?", (name, item_id)).fetchone():
+        raise UserError(f'"{name}" already exists. Pick another name.')
+    db.execute("UPDATE items SET name=?, quantity=?, notes=?, priority=?, due=?, organic=? WHERE id=?",
                (name, clean(quantity, max_len=60, required=False),
-                clean(notes, max_len=1000, required=False), prio(priority), due_or_none(due), item_id))
+                clean(notes, max_len=1000, required=False), prio(priority), due_or_none(due),
+                1 if organic else 0, item_id))
     db.execute("DELETE FROM item_tags WHERE item_id=?", (item_id,))
     add_tags(db, item_id, tags)
     for kind, names in (new_tags or {}).items():     # "new Costco" typed right on the item

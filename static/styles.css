@@ -275,3 +275,12 @@ button.act { padding: 0; cursor: pointer; font-family: inherit; }
 .mic { flex: none; padding: 0 10px; font-size: 18px; }
 .mic.on { background: #c0392b; color: #fff; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: .6; } }
+
+/* ============ 12. Row tools (Items tab): ✎ rename, 🌿 organic ============ */
+.tool { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+        background: #fff; color: var(--soft); font-size: 14px; cursor: pointer; }
+.tool.leaf { filter: grayscale(1); opacity: .45; }
+.tool.leaf.on { filter: none; opacity: 1; border-color: #3bb273; background: #eaf7ee; }
+.organic { font-size: 14px; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+label.check input { width: 20px; height: 20px; accent-color: #3bb273; }
