@@ -43,13 +43,13 @@ CREATE TABLE IF NOT EXISTS tag_types(
   sort INTEGER NOT NULL DEFAULT 0,
   special INTEGER NOT NULL DEFAULT 0);        -- 1 = Family: its tags are the people
 INSERT OR IGNORE INTO tag_types VALUES
-  ('shop', 'Shop', 'Shops', '🏬', 'Where you buy things. Tap 🛒 to shop one store.',
+  ('shop', 'Store', 'Stores', '🏬', 'Where you buy things. Tap 🛒 to shop one store.',
    'Costco, Target, Indian store…', 1, 0),
   ('category', 'Category', 'Categories', '📂', 'What kind of thing it is.',
    'Vegetables, Dairy, Household…', 2, 0),
   ('project', 'Project', 'Projects', '🎯', 'A bigger goal with its own to-dos.',
    'Wedding, Coding, Trip to India…', 3, 0),
-  ('family', 'Family', 'Family', '👪', 'The people: who asked and who gets it. Managed on the Family tab.',
+  ('family', 'Team', 'Team', '👪', 'The people: who asked and who gets it. Managed on the Team tab.',
    '', 4, 1);
 CREATE TABLE IF NOT EXISTS items(
   id INTEGER PRIMARY KEY,
@@ -116,6 +116,11 @@ def init():
         db.execute("ALTER TABLE items ADD COLUMN priority INTEGER")
     if "organic" not in [r[1] for r in db.execute("PRAGMA table_info(items)")]:
         db.execute("ALTER TABLE items ADD COLUMN organic INTEGER NOT NULL DEFAULT 0")
+    db.execute("UPDATE tag_types SET name='Store', plural='Stores' WHERE key='shop' AND name='Shop'")
+    # "Family" people type is now called "Team"
+    db.execute("UPDATE tag_types SET name='Team', plural='Team', icon='👪', "
+               "hint='The people: who asked and who gets it. Managed on the Team tab.' "
+               "WHERE key='family' AND name='Family'")
     db.close()
 
 

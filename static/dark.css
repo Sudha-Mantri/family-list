@@ -1,0 +1,80 @@
+/**
+ * File:        dark.css
+ * Description: Black theme for Family List (Apple dark greys).
+ *              Only applies when <html class="dark"> (the 🌙 button in the header).
+ *              The white theme lives untouched in styles.css.
+ *              Rule: everything is black / grey / white. Orange ONLY on the bottom tab bar.
+ *              Red/orange/blue stay on priority numbers and late dates (they mean something).
+ */
+
+html.dark {
+  color-scheme: dark;
+  --page:  #000000;   /* the app: black */
+  --card:  #1C1C1E;   /* cards */
+  --tile:  #2C2C2E;   /* inputs, buttons */
+  --ink:   #ECECEE;   /* text: soft white */
+  --soft:  #98989F;   /* secondary text */
+  --green: #3A3A3C;   /* "filled" buttons become grey */
+  --leaf:  #ECECEE;   /* links and outlines: white-ish */
+  --mint:  #2C2C2E;   /* messages: plain grey */
+  --amber: #1C1C1E;   /* needed rows: no tint, just the card */
+  --line:  #38383A;   /* separators */
+  --red:   #FF453A;
+  --orange: #FF9F0A;  /* tab bar only */
+}
+
+/* surfaces: grey, never white */
+html.dark .btn.ghost, html.dark .btn.mini, html.dark .chip, html.dark .me, html.dark .act, html.dark .act.done,
+html.dark .confirm, html.dark .seg, html.dark .tick span, html.dark .by, html.dark .tool, html.dark .count { background: var(--tile); }
+html.dark input:not([type=checkbox]), html.dark select, html.dark textarea, html.dark .inline input { background: var(--tile); }
+html.dark .chips .chip { background: var(--tile); }
+html.dark .gotrow { background: #141416; }
+html.dark .ihead.needed { border-color: var(--line); }
+
+/* text + lines: white and grey */
+html.dark a, html.dark .back, html.dark .you, html.dark .gotrow .bought, html.dark .divider,
+html.dark .item .main, html.dark .me, html.dark .seg a { color: var(--ink); }
+html.dark .btn, html.dark .btn.ghost, html.dark .act, html.dark .act.done, html.dark .confirm, html.dark .bulk,
+html.dark .note { border-color: var(--line); }
+html.dark .btn.ghost, html.dark .act, html.dark .act.done { color: var(--ink); }
+html.dark .btn.go, html.dark .btn.mini.go { color: #fff; background: var(--green); border-color: var(--green); }
+html.dark .seg a.on { color: #000; background: var(--ink); }
+html.dark .act.checked { color: #000; background: var(--ink); border-color: var(--ink); }
+/* row circles mirror white mode: ○ done = strong outline, ✕ = soft outline, both on black */
+html.dark .act, html.dark .act.done { color: var(--ink); background: var(--page); border-color: var(--ink); }
+html.dark .act.cancel { color: var(--soft); background: var(--page); border-color: #636366; }
+html.dark .divider::before, html.dark .divider::after { background: var(--line); opacity: 1; }
+html.dark .need { color: var(--ink); }
+html.dark .note.err { color: var(--red); background: var(--tile); }
+
+/* header */
+html.dark .hero { color: #fff; background: #9A4A00; }   /* header: dark orange, mirrors the dark green on white */
+html.dark .logo { background: rgba(255, 255, 255, .15); }
+
+/* priority + dates keep their meaning colors */
+html.dark .pri { background: #0A84FF; }
+html.dark .pri.p1, html.dark .mic.on { background: #FF453A; }
+html.dark .pri.p2 { background: #FF9F0A; }
+html.dark .needby.soon { color: #FFD60A; }
+html.dark .needby.over { color: #FF453A; }
+html.dark .tool.leaf.on { background: rgba(48, 209, 88, .18); border-color: #30D158; }   /* organic stays green */
+html.dark .box, html.dark .confirm { box-shadow: none; }
+
+/* bottom tab bar: the ONLY orange */
+html.dark .tabbar { background: var(--card); border-top-color: var(--line); }
+html.dark .ev { color: var(--soft); }
+html.dark .ev.on { color: var(--orange); background: var(--tile); }
+.ic .amber { display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; font-size: .8em; line-height: 1;
+             color: #000; background: #FF9F0A; border-radius: .22em; }   /* Done tab: amber check */
+html.dark .ic-all { filter: saturate(1.2); }
+
+/* theme button */
+.theme { flex: none; width: 34px; height: 34px; padding: 0; font-size: 17px; cursor: pointer;
+         background: rgba(255, 255, 255, .15); border: 0; border-radius: 50%; }
+html.dark .theme { background: var(--tile); }
+
+/* computer: grey screen around a black app */
+html.dark body { background: #3A3A3C; }
+@media (min-width: 600px) {
+  html.dark .app { border-color: #48484A; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+}

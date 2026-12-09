@@ -46,6 +46,7 @@ class Req:
         self.path, self.query, self.form, self.cookies = path, query, form, cookies
         me = cookies.get("me", "")
         self.me = int(me) if me.isdigit() else None
+        self.dark = cookies.get("theme") == "dark"
 
     def q1(self, k, default=""):
         v = self.query.get(k)
@@ -188,6 +189,11 @@ def act(conn, req, path):
             if what == "needall":
                 evs = db.need_all(conn, tid, me)
                 return back_to(req, f"{len(evs)} item{'s' if len(evs) != 1 else ''} marked needed", evs)
+
+    if path == "/theme":                  # 🌙 / ☀️ button: remember the theme on this phone
+        r = back_to(req)
+        r.cookies.append(f"theme={'light' if req.dark else 'dark'}; Path=/; Max-Age={YEAR}; SameSite=Lax")
+        return r
 
     if path == "/people/new":
         with db.tx(conn):

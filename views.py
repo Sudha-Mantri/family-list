@@ -158,34 +158,35 @@ def pri_badge(it):
 
 # ---- page frame ------------------------------------------------------
 
-def asset_v():
+def asset_v(name="styles.css"):
     try:
-        return int(os.path.getmtime(os.path.join(STATIC, "styles.css")))
+        return int(os.path.getmtime(os.path.join(STATIC, name)))
     except OSError:
         return 0
 
 
-def frame(title, body, right="", sub="Groceries · errands · travel", version=0, tabbar=""):
+def frame(title, body, right="", sub="Todos · items · team", version=0, tabbar="", dark=False):
     """The whole HTML document. Every page goes through here."""
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{' class="dark"' if dark else ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{h(title)} · Family List</title>
+<title>{h(title)} · Huddle</title>
 <link rel="stylesheet" href="/static/styles.css?v={asset_v()}">
+<link rel="stylesheet" href="/static/dark.css?v={asset_v("dark.css")}">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg">
 <link rel="apple-touch-icon" href="/static/icon.svg">
-<meta name="theme-color" content="#1F5A3D">
+<meta name="theme-color" content="{"#1C1C1E" if dark else "#1F5A3D"}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body data-version="{version}">
 <div class="app">
 <main>
   <header class="hero">
-    <a class="logo" href="/">🧺</a>
-    <div><h1>Family List</h1><div class="sub">{h(sub)}</div></div>
+    <a class="logo" href="/" aria-label="Huddle home"><svg viewBox="0 0 32 32" width="30" height="30" fill="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD60A"/><stop offset=".5" stop-color="#FF7A59"/><stop offset="1" stop-color="#7CF5B0"/></linearGradient></defs><path d="M3 17c0-6 7-8.5 13-1.5s13 4.5 13-1.5-7-8.5-13-1.5S3 23 3 17z" stroke="url(#hg)" stroke-width="3.2" stroke-linecap="round"/><circle cx="27.5" cy="25.5" r="2.2" fill="#7CF5B0"/></svg></a>
+    <div><h1>Huddle</h1><div class="sub">{h(sub)}</div></div>
     {right}
   </header>
   {body}
@@ -216,28 +217,49 @@ def bought_today(data):
     return sum(1 for i in data["items"] if i["last_done_at"] and days_ago(i["last_done_at"]) == 0)
 
 
+# Tab icons per theme: bold, dark-toned emoji on white; light ones on black.
+#             Todo  Done  Mine  Items Tags  Team
+TAB_ICONS = {"light": ["📗", "✅", "🙋🏽", "📁", "🔖", "💚"],
+             "dark":  ["📙", "<b class=amber>✔\ufe0e</b>", "🙋", "📁", "🏷️", "🧡"]}
+
+
 def tabbar(req, data, tab):
     live = [i for i in data["items"] if i["status"] == "needed" and not i["archived"]]
     mine = sum(1 for i in live if req.me and i["assigned_to"] == req.me)
     home = (lambda v: link(req, "/", v=v)) if req.path == "/" else (lambda v: f"/?v={v}")
-    tabs = [("needed", home("needed"), "🛒", "Need", len(live)),
-            ("bought", "/bought", "✅", "Done", 0),
-            ("mine", home("mine"), "🙋", "Mine", mine),
-            ("all", home("all"), "📋", "Items", 0),
-            ("tags", "/tags", "🏷️", "Tags", 0),
-            ("people", "/people", "👪", "Family", 0)]
+    ic = TAB_ICONS["dark" if req.dark else "light"]
+    tabs = [("needed", home("needed"), ic[0], "Todo", len(live)),
+            ("bought", "/bought", ic[1], "Done", 0),
+            ("mine", home("mine"), ic[2], "Mine", mine),
+            ("all", home("all"), ic[3], "Items", 0),
+            ("tags", "/tags", ic[4], "Tags", 0),
+            ("people", "/people", ic[5], "Team", 0)]
     return ('<nav class="tabbar"><div class="events">' + "".join(
-        f'<a class="ev{" on" if tab == key else ""}" href="{h(href)}"><span class="ic">{icon}</span>'
+        f'<a class="ev{" on" if tab == key else ""}" href="{h(href)}"><span class="ic ic-{key}">{icon}</span>'
         f'{label}{f"<b class=n>{n}</b>" if n else ""}</a>' for key, href, icon, label, n in tabs)
         + "</div></nav>")
 
 
-def page(req, data, title, body, tab=None, sub="Groceries · errands · travel"):
+def page(req, data, title, body, tab=None, sub="Todos · items · team"):
     """A signed-in page: header with who-you-are, message banner, tab bar."""
     me = data["person"].get(req.me)
     right = (f'<a class="me" href="/people" style="--cc:{h(me["color"])}">{h(me["name"])}</a>' if me
              else '<a class="me none" href="/people">Who are you?</a>')
-    return frame(title, banner(req) + body, right, sub, data["version"], tabbar(req, data, tab))
+    right = f'<div class="trow">{theme_button(req)}{right}</div>'
+    return frame(title, banner(req) + body, right, sub, data["version"], tabbar(req, data, tab), req.dark)
+
+
+def req_query(req):
+    """This page's ?query, minus one-time messages, so a button can come back here."""
+    keep = [(k, v) for k, vs in req.query.items() if k not in ("msg", "err", "undo") for v in vs]
+    return ("?" + urlencode(keep)) if keep else ""
+
+
+def theme_button(req):
+    """🌙 / ☀️ in the header: flips between the white and black themes."""
+    icon, tip = ("☀️", "White theme") if req.dark else ("🌙", "Black theme")
+    return (f'<form method="post" action="/theme">{hidden("back", req.path + req_query(req))}'
+            f'<button class="theme" title="{tip}">{icon}</button></form>')
 
 
 # ---- buttons, forms, boxes -------------------------------------------
@@ -492,9 +514,13 @@ def tag_types(data):
 
 
 def groups(data):
-    """Group-by choices: every tag type, Family (people), Priority, None."""
-    return [(t["key"], t["name"]) for t in tag_types(data)] + \
-        [("person", "Owner"), ("priority", "Priority"), ("none", "None")]
+    """Group-by choices, in this order: Store, Priority, Owner, Category, Event, Project,
+    then any other tag type you add, then None."""
+    types = [(t["key"], t["name"]) for t in tag_types(data)]
+    order = ["shop", "priority", "person", "category", "event", "project"]
+    fixed = dict(types) | {"person": "Owner", "priority": "Priority"}
+    first = [(k, fixed[k]) for k in order if k in fixed]
+    return first + [t for t in types if t[0] not in order] + [("none", "None")]
 
 
 def group_items(items, group, data, tf):
@@ -574,7 +600,7 @@ def home(req, data):
 
     body = [search_box()]
     if not data["people"]:
-        body.append(note('Welcome! First <a href="/people">add your family</a> (Papa, Mom…), then type things above.'))
+        body.append(note('Welcome! First <a href="/people">add your team</a> (Papa, Mom…), then type things above.'))
     elif not req.me:
         body.append(note('Who are you? <a href="/people">Pick your name</a> so everyone sees who asked.'))
     body.append(filters(req, data, group, tf, pf, select))
@@ -598,9 +624,9 @@ def home(req, data):
         body.append(empty({
             "needed": "Nothing needed right now. 🎉<small>Type above to add, or open "
                       "<a href='/?v=all'>📋 Items</a> and tap ＋.</small>",
-            "mine": "Nothing assigned to you." if req.me else "Pick who you are on the Family tab.",
+            "mine": "Nothing assigned to you." if req.me else "Pick who you are on the Team tab.",
             "all": "The list is empty. Type something above to start."}[view]))
-    return page(req, data, {"needed": "Need", "mine": "Mine", "all": "Items"}[view], "".join(body), view)
+    return page(req, data, {"needed": "Todo", "mine": "Mine", "all": "Items"}[view], "".join(body), view)
 
 
 def search_results(req, data, q):
@@ -803,7 +829,7 @@ def tags_page(req, data):
         if t["special"]:   # Family: the tags are the people
             names = ", ".join(h(p["name"]) for p in data["people"]) or "nobody yet"
             body.append(f'<section class="box"><p class="hint">{h(t["hint"])}</p><p>{names}</p>'
-                        f'{btn_link("/people", "Manage family →", "btn ghost mini")}</section>')
+                        f'{btn_link("/people", "Manage team →", "btn ghost mini")}</section>')
             continue
         drop = ("" if t["key"] in ("category", "shop", "project") else
                 button_form(f'/tagtypes/{t["key"]}/delete', back, f'Remove the “{h(t["name"])}” type',
@@ -826,7 +852,7 @@ def people_page(req, data):
     out = []
     for p in data["people"]:
         n = sum(1 for i in data["items"] if i["assigned_to"] == p["id"] and i["status"] == "needed")
-        box = confirm(f'/people/{p["id"]}/delete', back, f'Remove <b>{h(p["name"])}</b> from the family list?',
+        box = confirm(f'/people/{p["id"]}/delete', back, f'Remove <b>{h(p["name"])}</b> from the team?',
                       "Yes, remove", danger=True) if ask == ("delete", p["id"]) else ""
         me = ('<span class="you">✓ This is you</span>' if p["id"] == req.me
               else button_form(f'/people/{p["id"]}/me', back, "This is me", "btn mini go"))
@@ -837,15 +863,15 @@ def people_page(req, data):
             "<b>Who are you?</b> Tap “This is me” next to your name (once per phone), "
             "so everyone sees who asked and who got it.")
     body = (quick_box("/people/new", "name", "Add a person: Papa, Mom…", "Add", back=back)
-            + named_list(hint, "".join(out), "Nobody yet. Add your family above.")
+            + named_list(hint, "".join(out), "Nobody yet. Add your team above.")
             + '<p class="center"><a href="/export.json">⬇ Download a backup (JSON)</a></p>')
-    return page(req, data, "Family", body, "people")
+    return page(req, data, "Team", body, "people")
 
 
 # ---- login -------------------------------------------------------------
 
 def login_page(error=""):
     body = (note(h(error), "err") if error else "") + quick_box(
-        "/login", "password", "Family password", "Open", input_type="password",
-        hint="Type the family password (once per phone).")
-    return frame("Sign in", body, sub="Family only")
+        "/login", "password", "Team password", "Open", input_type="password",
+        hint="Type the team password (once per phone).")
+    return frame("Sign in", body, sub="Team only")
