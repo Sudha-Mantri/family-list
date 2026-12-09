@@ -1,0 +1,26 @@
+# Every push to main puts the code on https://smantri.pythonanywhere.com and reloads it.
+# Code only: the website keeps its own data (data/ is never in git).
+# Needs the PythonAnywhere API token saved as a GitHub secret named PA_TOKEN.
+name: Deploy to PythonAnywhere
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload files and reload
+        env:
+          T: ${{ secrets.PA_TOKEN }}
+        run: |
+          B=https://www.pythonanywhere.com/api/v0/user/smantri
+          P=home/smantri/family-list
+          for f in $(git ls-files); do
+            curl -sf -o /dev/null -H "Authorization: Token $T" -F "content=@$f" "$B/files/path/$P/$f"
+            echo "up  $f"
+          done
+          curl -sf -o /dev/null -X POST -H "Authorization: Token $T" "$B/webapps/smantri.pythonanywhere.com/reload/"
+          echo "Reloaded https://smantri.pythonanywhere.com"
