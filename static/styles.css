@@ -305,12 +305,20 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--mint); }
   .app { border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 10px 40px rgba(16, 24, 20, .12); }
 }
 
-/* white theme: tab icons at full strength (faded emoji look washed out on white) */
-.ev .ic { opacity: 1; filter: saturate(1.15); }
-.ev:not(.on) .ic { opacity: .85; }
 /* computer frame: no scrollbar strip, cards reach the edge like on a phone */
 @media (min-width: 600px) { main { scrollbar-width: none; } main::-webkit-scrollbar { display: none; } }
-/* Items tab folder: Unicode has no green folder, so the yellow 📁 is tinted green here (dark.css keeps it amber) */
-.ic-all { filter: hue-rotate(75deg) saturate(1.3); }
 /* logo: a crisp "H" monogram instead of an emoji */
 .logo { font: 800 22px var(--sans); color: #fff; letter-spacing: -.02em; }
+/* tab icons: line drawings, grey when idle, accent when picked */
+.ev .ic { display: grid; place-items: center; height: 28px; font-size: 0; opacity: 1; transform: none; }
+.ev .ic svg { width: 24px; height: 24px; }
+.ev.on .ic { transform: none; }
+.ev.on .ic svg { stroke-width: 2.4; }
+/* header polish: room between name and subtitle; who-you-are = clean pill with a color dot */
+.hero .sub { margin-top: 4px; }
+.me { display: inline-flex; align-items: center; gap: 6px; border-left: 0; border-radius: 999px; padding: 5px 12px 5px 9px; }
+.me::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--cc, #999); }
+.logo { overflow: hidden; }
+/* theme button: same drawn icon size for sun and moon */
+.theme { display: grid; place-items: center; color: #fff; }
+.theme svg { width: 19px; height: 19px; }

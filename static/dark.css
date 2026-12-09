@@ -48,7 +48,7 @@ html.dark .need { color: var(--ink); }
 html.dark .note.err { color: var(--red); background: var(--tile); }
 
 /* header */
-html.dark .hero { color: #fff; background: #9A4A00; }   /* header: dark orange, mirrors the dark green on white */
+html.dark .hero { color: #fff; background: #1B5E3F; }   /* header stays green in both themes */
 html.dark .logo { background: rgba(255, 255, 255, .15); }
 
 /* priority + dates keep their meaning colors */
@@ -64,17 +64,13 @@ html.dark .box, html.dark .confirm { box-shadow: none; }
 html.dark .tabbar { background: var(--card); border-top-color: var(--line); }
 html.dark .ev { color: var(--soft); }
 html.dark .ev.on { color: var(--orange); background: var(--tile); }
-.ic .amber { display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; font-size: .8em; line-height: 1;
-             color: #000; background: #FF9F0A; border-radius: .22em; }   /* Done tab: amber check */
-html.dark .ic-all { filter: saturate(1.2); }
 
 /* theme button */
 .theme { flex: none; width: 34px; height: 34px; padding: 0; font-size: 17px; cursor: pointer;
          background: rgba(255, 255, 255, .15); border: 0; border-radius: 50%; }
-html.dark .theme { background: var(--tile); }
 
 /* computer: grey screen around a black app */
-html.dark body { background: #3A3A3C; }
 @media (min-width: 600px) {
+  html.dark body { background: #3A3A3C; }   /* phones: the app fills the screen, so it stays black */
   html.dark .app { border-color: #48484A; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
 }

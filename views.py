@@ -185,7 +185,7 @@ def frame(title, body, right="", sub="Todos · items · team", version=0, tabbar
 <div class="app">
 <main>
   <header class="hero">
-    <a class="logo" href="/" aria-label="Huddle home"><svg viewBox="0 0 32 32" width="30" height="30" fill="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD60A"/><stop offset=".5" stop-color="#FF7A59"/><stop offset="1" stop-color="#7CF5B0"/></linearGradient></defs><path d="M3 17c0-6 7-8.5 13-1.5s13 4.5 13-1.5-7-8.5-13-1.5S3 23 3 17z" stroke="url(#hg)" stroke-width="3.2" stroke-linecap="round"/><circle cx="27.5" cy="25.5" r="2.2" fill="#7CF5B0"/></svg></a>
+    <a class="logo" href="/" aria-label="Huddle home"><svg viewBox="0 0 32 32" width="30" height="30"><g style="mix-blend-mode:screen"><circle cx="16" cy="11" r="7.5" fill="#FFD60A"/><circle cx="11" cy="19.5" r="7.5" fill="#FF6B6B"/><circle cx="21" cy="19.5" r="7.5" fill="#4CD7F0"/></g></svg></a>
     <div><h1>Huddle</h1><div class="sub">{h(sub)}</div></div>
     {right}
   </header>
@@ -217,23 +217,35 @@ def bought_today(data):
     return sum(1 for i in data["items"] if i["last_done_at"] and days_ago(i["last_done_at"]) == 0)
 
 
-# Tab icons per theme: bold, dark-toned emoji on white; light ones on black.
-#             Todo  Done  Mine  Items Tags  Team
-TAB_ICONS = {"light": ["📗", "✅", "🙋🏽", "📁", "🔖", "💚"],
-             "dark":  ["📙", "<b class=amber>✔\ufe0e</b>", "🙋", "📁", "🏷️", "🧡"]}
+# Tab icons: one matching set of line drawings (they take the text color, so they
+# turn green on white / orange on black when the tab is picked).
+def svg_icon(paths):
+    return ('<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" '
+            f'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{paths}</svg>')
+
+
+TAB_ICONS = {
+    "needed": svg_icon('<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5"/>'
+                       '<circle cx="5" cy="18" r="1.3"/>'),
+    "bought": svg_icon('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>'),
+    "mine":   svg_icon('<circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-4.2 3.4-6.8 7.5-6.8s7.5 2.6 7.5 6.8"/>'),
+    "all":    svg_icon('<path d="M3 7.5L12 3l9 4.5-9 4.5z"/><path d="M3 7.5v9L12 21l9-4.5v-9M12 12v9"/>'),
+    "tags":   svg_icon('<path d="M3 12.2V4a1 1 0 0 1 1-1h8.2L21 11.8 12.8 20z"/><circle cx="7.5" cy="7.5" r="1.4"/>'),
+    "people": svg_icon('<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>'),
+}
 
 
 def tabbar(req, data, tab):
     live = [i for i in data["items"] if i["status"] == "needed" and not i["archived"]]
     mine = sum(1 for i in live if req.me and i["assigned_to"] == req.me)
     home = (lambda v: link(req, "/", v=v)) if req.path == "/" else (lambda v: f"/?v={v}")
-    ic = TAB_ICONS["dark" if req.dark else "light"]
-    tabs = [("needed", home("needed"), ic[0], "Todo", len(live)),
-            ("bought", "/bought", ic[1], "Done", 0),
-            ("mine", home("mine"), ic[2], "Mine", mine),
-            ("all", home("all"), ic[3], "Items", 0),
-            ("tags", "/tags", ic[4], "Tags", 0),
-            ("people", "/people", ic[5], "Team", 0)]
+    ic = TAB_ICONS
+    tabs = [("needed", home("needed"), ic["needed"], "Todo", len(live)),
+            ("bought", "/bought", ic["bought"], "Done", 0),
+            ("mine", home("mine"), ic["mine"], "Mine", mine),
+            ("all", home("all"), ic["all"], "Items", 0),
+            ("tags", "/tags", ic["tags"], "Tags", 0),
+            ("people", "/people", ic["people"], "Team", 0)]
     return ('<nav class="tabbar"><div class="events">' + "".join(
         f'<a class="ev{" on" if tab == key else ""}" href="{h(href)}"><span class="ic ic-{key}">{icon}</span>'
         f'{label}{f"<b class=n>{n}</b>" if n else ""}</a>' for key, href, icon, label, n in tabs)
@@ -257,7 +269,10 @@ def req_query(req):
 
 def theme_button(req):
     """🌙 / ☀️ in the header: flips between the white and black themes."""
-    icon, tip = ("☀️", "White theme") if req.dark else ("🌙", "Black theme")
+    sun = svg_icon('<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2'
+                   'M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>')
+    moon = svg_icon('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>')
+    icon, tip = (sun, "White theme") if req.dark else (moon, "Black theme")
     return (f'<form method="post" action="/theme">{hidden("back", req.path + req_query(req))}'
             f'<button class="theme" title="{tip}">{icon}</button></form>')
 
