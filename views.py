@@ -18,6 +18,7 @@ Description: LAYER 3: GUI. Builds plain HTML5 pages; the look is in
              (it stays crossed out under "Bought" for 24 hours, with ↩ Undo).
              Items with a finish-by date pop to the top as the date nears.
 """
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -143,15 +144,16 @@ def due_badge(it):
     d = days_left(it)
     if d is None:
         return ""
-    text = ("late! was due " + due_text(it["due"]) if d < 0 else "due today" if d == 0
-            else "due tomorrow" if d == 1 else "due " + due_text(it["due"]))
+    date = due_text(it["due"])
+    text = (f"late, {date}" if d < 0 else f"today, {date}" if d == 0
+            else f"tomorrow, {date}" if d == 1 else date)
     cls = "over" if d < 0 else "soon" if d <= SOON else ""
-    return f'<b class="due {cls}">📅 {h(text)}</b>'
+    return f'<b class="needby {cls}" title="Needed by">📅 {h(text)}</b>'
 
 
 def pri_badge(it):
     p = it.get("priority")
-    return f' <span class="pri p{p}" title="Priority {p}">!{p}</span>' if p else ""
+    return f' <span class="pri p{p}" title="Priority {p}">{p}</span>' if p else ""
 
 
 # ---- page frame ------------------------------------------------------
@@ -210,14 +212,19 @@ def banner(req):
     return ""
 
 
+def bought_today(data):
+    return sum(1 for i in data["items"] if i["last_done_at"] and days_ago(i["last_done_at"]) == 0)
+
+
 def tabbar(req, data, tab):
     live = [i for i in data["items"] if i["status"] == "needed" and not i["archived"]]
     mine = sum(1 for i in live if req.me and i["assigned_to"] == req.me)
     home = (lambda v: link(req, "/", v=v)) if req.path == "/" else (lambda v: f"/?v={v}")
-    tabs = [("needed", home("needed"), "🛒", "Needed", len(live)),
+    tabs = [("needed", home("needed"), "🛒", "Need", len(live)),
+            ("bought", "/bought", "✅", "Done", 0),
             ("mine", home("mine"), "🙋", "Mine", mine),
-            ("all", home("all"), "📋", "Everything", 0),
-            ("tags", "/tags", "🏬", "Shops", 0),
+            ("all", home("all"), "📋", "Items", 0),
+            ("tags", "/tags", "🏷️", "Tags", 0),
             ("people", "/people", "👪", "Family", 0)]
     return ('<nav class="tabbar"><div class="events">' + "".join(
         f'<a class="ev{" on" if tab == key else ""}" href="{h(href)}"><span class="ic">{icon}</span>'
@@ -255,13 +262,30 @@ def confirm(action, back, title, yes, fields="", danger=False, small=""):
             f'{btn_link(back, "Cancel")}</div></form>')
 
 
-def quick_box(action, name, placeholder, button, method="post", back=None, value="", input_type="text", hint=""):
-    """One input + one button in a box: search, new tag, new person, password."""
+def quick_box(action, name, placeholder, button, method="post", back=None, value="", input_type="text", hint="",
+              fields="", before="", after="", suggest=(), maxlength=200):
+    """THE input box: one main input + one button. Used for search, new tag, new tag type, new person,
+    'bought something extra', password. `fields` = hidden inputs, `before`/`after` = small_input()s,
+    `suggest` = names offered while typing."""
+    lid = f"s-{h(name)}-{abs(hash(action)) % 9999}" if suggest else ""
+    opts = "".join(f'<option value="{h(x)}">' for x in suggest)
     return (f'<form class="box" method="{method}" action="{h(action)}">'
-            f'{f"<p class=hint>{hint}</p>" if hint else ""}{hidden("back", back) if back else ""}'
-            f'<div class="quick"><input type="{input_type}" name="{h(name)}" value="{h(value)}" '
-            f'placeholder="{h(placeholder)}" aria-label="{h(placeholder)}" autocomplete="off" maxlength="200">'
-            f'<button class="btn go">{button}</button></div></form>')
+            f'{f"<p class=hint>{hint}</p>" if hint else ""}{hidden("back", back) if back else ""}{fields}'
+            f'<div class="quick">{before}<input type="{input_type}" name="{h(name)}" value="{h(value)}" '
+            f'placeholder="{h(placeholder)}" aria-label="{h(placeholder)}" autocomplete="off" maxlength="{maxlength}"'
+            f'{f" list={lid}" if lid else ""}>{after}'
+            f'<button class="btn go">{button}</button></div>'
+            f'{f"<datalist id={lid}>{opts}</datalist>" if lid else ""}</form>')
+
+
+def small_input(name, placeholder, label, maxlength=50):
+    """A short side input inside a quick_box (qty, icon)."""
+    return (f'<input name="{h(name)}" class="qtyin" placeholder="{h(placeholder)}" aria-label="{h(label)}" '
+            f'maxlength="{maxlength}" autocomplete="off">')
+
+
+def section_title(icon, text):
+    return f'<h2 class="sect">{icon} {h(text)}</h2>'
 
 
 def chip(text, color, href=None, on=False, cls="chip"):
@@ -290,12 +314,32 @@ def empty(text):
 
 # ---- the item row (used by every list) --------------------------------
 
+def initials(name):
+    parts = re.findall(r"\w+", name or "")
+    return ((parts[0][:1] + (parts[1][:1] if len(parts) > 1 else "")) if parts else "?").upper()
+
+
+def creator_badge(data, pid):
+    """Who asked for it: initials in an outlined circle."""
+    p = data["person"].get(pid)
+    if not p:
+        return '<span class="by none" title="Asked by someone">?</span>'
+    return f'<span class="by" style="--cc:{h(p["color"])}" title="Asked by {h(p["name"])}">{h(initials(p["name"]))}</span>'
+
+
+def owner_badge(data, pid):
+    """Who is getting it: a filled colored 🙋 with their name."""
+    p = data["person"].get(pid)
+    if not p:
+        return ""
+    return f'<span class="owner" style="--cc:{h(p["color"])}" title="{h(p["name"])} is getting it">🙋 {h(p["name"])}’s getting it</span>'
+
+
 def item_meta(it, data):
     parts = []
     if it["status"] == "needed":
-        s = f'<span class="need">Needed</span> · {h(pname(data, it["requested_by"]))} · {when(it["requested_at"])}'
-        if it["due"]:
-            s = due_badge(it) + " · " + s
+        # the row shows WHO asked (initials) and WHEN it's needed by; the added date is on the item page
+        s = f'{creator_badge(data, it["requested_by"])} ' + (due_badge(it) or f'added {when(it["requested_at"])}')
         parts.append(s)
         if it["request_note"]:
             parts.append(f'“{h(it["request_note"])}”')
@@ -315,29 +359,20 @@ def item_confirm(kind, it, back):
     return confirm(f'/item/{it["id"]}/done', back, f'Got <b>{h(it["name"])}</b>?', "Yes, got it ✓")
 
 
-def item_row(data, it, ask, shown, back, select=False, big=False):
+def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None):
     needed = it["status"] == "needed"
     kind = "done" if needed else "need"
     anchor = f'i{it["id"]}'
-    chips = "".join(chip(data["tag"][t]["name"], data["tag"][t]["color"])
-                    for t in it["tag_ids"] if t in data["tag"])
-    who = data["person"].get(it["assigned_to"])
-    if who:
-        chips += chip("🙋 " + who["name"], who["color"], cls="chip who")
+    # every row: same tags, same order (by tag type, then name), minus the tag of the group it sits in
+    order = {k["key"]: k["sort"] for k in data["types"]}
+    tags = sorted((data["tag"][t] for t in it["tag_ids"] if t in data["tag"] and t != hide_tag),
+                  key=lambda t: (order.get(t["kind"], 99), t["name"].lower()))
+    chips = "".join(chip(t["name"], t["color"]) for t in tags)
     tail = pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
                    (h(it["quantity"]) if it["quantity"] else "", "(archived)" if it["archived"] else "") if x)
     if select:
         lead, act = (f'<input type="checkbox" class="pick" name="item" value="{it["id"]}" form="bulk" '
                      f'aria-label="Select {h(it["name"])}">'), ""
-    elif it.get("recent"):
-        # Bought in the last 24 hours: stays in place, crossed out, with who + when.
-        return (f'<li id="{anchor}" class="item gotrow"><a class="main" href="/item/{it["id"]}?{urlencode({"back": back})}">'
-                f'<s class="name">{h(it["name"])}{tail}</s><small class="meta"><b class="bought">Bought</b> · '
-                f'{h(pname(data, it["last_done_by"]))} · {when(it["last_done_at"])}</small></a>'
-                f'<form class="quickneed" method="post" action="/undo">{hidden("back", back)}'
-                f'{hidden("ids", it["last_done_id"])}<button class="btn ghost mini" '
-                f'title="Mistake? Put it back in the cart">↩ Undo</button></form>'
-                f'<span class="act checked" aria-label="Bought">✓</span></li>')
     elif not needed:
         # One tap: type how much (optional), tap ＋. Undo shows afterwards.
         lead = ""
@@ -367,6 +402,15 @@ def item_row(data, it, ask, shown, back, select=False, big=False):
     if first and not select and ask[1] == it["id"] and ask[0] in ("need", "done"):
         out += f'<li class="confirm-row">{item_confirm(ask[0], it, back + "#" + anchor)}</li>'
     return out
+
+
+def bought_row(data, item_id, name, by, at, back, extra=False, in_cart=True):
+    """THE bought row (Bought tab, shop mode): ✓ name · who · time, and ↩ Back in cart."""
+    again = "" if in_cart else button_form(f'/item/{item_id}/need', back, "↩ Back in cart", "btn ghost mini")
+    return (f'<li class="item gotrow"><a class="main" href="/item/{item_id}?{urlencode({"back": back})}">'
+            f'<span class="name">{h(name)}{" <span class=qty>(extra)</span>" if extra else ""}</span>'
+            f'<small class="meta">{creator_badge(data, by)} {clock(local(at))}</small></a>{again}'
+            f'<span class="act checked" aria-label="Bought">✓</span></li>')
 
 
 def rows(data, items, ask, shown, back, **kw):
@@ -426,10 +470,16 @@ def search_box(q=""):
 
 # ---- home: Needed / Mine / Everything ---------------------------------
 
-GROUPS = (("shop", "Shop"), ("category", "Category"), ("person", "Person"), ("priority", "Priority"),
-          ("project", "Project"), ("none", "None"))
-KIND_LABEL = {"shop": ("🏬", "Shop", "Shops"), "category": ("📂", "Category", "Categories"),
-              "project": ("🎯", "Project", "Projects")}
+def tag_types(data):
+    """The tag types you can put on items (from the tag_types table), Family excluded."""
+    return [t for t in data["types"] if not t["special"]]
+
+
+def groups(data):
+    """Group-by choices: every tag type, Family (people), Priority, None."""
+    fam = next((t["name"] for t in data["types"] if t["special"]), "Family")
+    return [(t["key"], t["name"]) for t in tag_types(data)] + \
+        [("person", fam), ("priority", "Priority"), ("none", "None")]
 
 
 def group_items(items, group, data, tf):
@@ -445,25 +495,25 @@ def group_items(items, group, data, tf):
         for it in items:
             buckets.setdefault(level(it), []).append(it)
         order = [("late", "⏰ Late", "#c0392b"), ("soon", "⏳ Due soon", "#e67e22"),
-                 (1, "!1  Top priority", "#c0392b"), (2, "!2  High", "#e67e22"), (3, "!3  Normal", "#2e86ab"),
+                 (1, "① Top priority", "#c0392b"), (2, "② High", "#e67e22"), (3, "③ Normal", "#2e86ab"),
                  (0, "No priority", "#999")]
         return [(f"r{k}", n, c, buckets[k], None) for k, n, c in order if k in buckets]
     if group == "none":
         return [("", "", None, items, None)] if items else []
-    kind = group   # shop | category | project
+    kind = group   # a tag type key: shop, category, project…
     mine = {t["id"] for t in data["tags"] if t["kind"] == kind}
     for it in items:
         for t in [t for t in it["tag_ids"] if t in mine and (not tf or t in tf)] or [0]:
             buckets.setdefault(t, []).append(it)
     order = [(t["id"], t["name"], t["color"]) for t in data["tags"] if t["id"] in mine] + \
         [(0, "No " + kind, "#999")]
-    return [(f"{kind[0]}{k}", n, c, buckets[k], (k or None) if kind == "shop" else None)
+    return [(f"{kind}-{k}", n, c, buckets[k], (k or None) if kind == "shop" else None)
             for k, n, c in order if k in buckets]
 
 
 def filters(req, data, group, tf, pf, select):
     seg = "".join(f'<a class="{"on" if group == g else ""}" href="{h(link(req, g=g))}">{label}</a>'
-                  for g, label in GROUPS)
+                  for g, label in groups(data))
     picked = [data["tag"][t]["name"] for t in tf if t in data["tag"]] + \
         [pname(data, p, "Anyone") for p in pf]
     tools = (btn_link(link(req, t=None, p=None), "✕ Only: " + h(", ".join(picked)), "clear") if picked else "") + \
@@ -491,7 +541,7 @@ def home(req, data):
     if q:
         return page(req, data, "Search", search_box(q) + search_results(req, data, q))
     view = req.q1("v", "needed") if req.q1("v") in ("needed", "mine", "all") else "needed"
-    group = req.q1("g") if req.q1("g") in dict(GROUPS) else "category"
+    group = req.q1("g") if req.q1("g") in dict(groups(data)) else "category"
     tf = {int(x) for x in req.query.get("t", []) if x.isdigit()}
     pf = {int(x) for x in req.query.get("p", []) if x.isdigit()}
     select = req.q1("sel") == "1"
@@ -499,13 +549,7 @@ def home(req, data):
 
     items = [i for i in data["items"] if not i["archived"]]
     if view != "all":
-        # Needed items, plus ones bought in the last 24 hours (shown crossed out, then they drop off).
-        cutoff = datetime.now(timezone.utc).timestamp() - 24 * 3600
-        for i in items:
-            i["recent"] = (i["status"] != "needed" and not select and bool(i["last_done_at"])
-                           and local(i["last_done_at"]).timestamp() >= cutoff
-                           and i["last_done_at"] > data.get("cleared_at", ""))
-        items = [i for i in items if i["status"] == "needed" or i["recent"]]
+        items = [i for i in items if i["status"] == "needed"]   # what was bought lives on the Bought tab
     if view == "mine":
         items = [i for i in items if req.me and i["assigned_to"] == req.me]
     if tf:
@@ -519,30 +563,28 @@ def home(req, data):
     elif not req.me:
         body.append(note('Who are you? <a href="/people">Pick your name</a> so everyone sees who asked.'))
     body.append(filters(req, data, group, tf, pf, select))
-    bought = sorted((i for i in items if i.get("recent")), key=lambda i: i["last_done_at"], reverse=True)
-    items = [i for i in items if not i.get("recent")]
     if select:
         body.append(bulk_box(req, data))
     for key, title, color, its, shop_tid in group_items(items, group, data, tf):
         extra = f'<span class="count">{len(its)}</span>'
         if shop_tid and view != "all":
             extra += btn_link(f"/shop/{shop_tid}", "🛒", "gshop")
-        body.append(list_box(rows(data, its, ask, shown, back, select=select),
+        tag_group = group in {t["key"] for t in tag_types(data)}
+        hide = int(key.rsplit("-", 1)[1]) if tag_group and key.rsplit("-", 1)[-1].isdigit() else None
+        body.append(list_box(rows(data, its, ask, shown, back, select=select, hide_tag=hide),
                              title, f"{group}:{key}" if key else "", color, extra))
-    if bought:
-        # Below a divider: what was bought (crossed out, with who + when). ↩ Undo puts it back in the cart.
-        body.append('<div class="divider"><span>✓ Bought</span></div>')
-        body.append(list_box(rows(data, bought, ask, shown, back)))
-        body.append(button_form("/clearbought", back, f"🧹 Clear bought ({len(bought)})", "btn ghost mini clearbought"))
-    if not items and bought:
-        body.insert(len(body) - 3, empty("All done! 🎉"))
+    n_today = bought_today(data)
+    if n_today and view != "all":
+        body.append(f'<p class="center"><a href="/bought">✅ {plural(n_today, "thing")} bought today → see Done</a></p>')
+    if not items and n_today and view == "needed":
+        body.append(empty("All done! 🎉"))
     elif not items:
         body.append(empty({
             "needed": "Nothing needed right now. 🎉<small>Type above to add, or open "
-                      "<a href='/?v=all'>Everything</a> and tap ＋.</small>",
+                      "<a href='/?v=all'>📋 Items</a> and tap ＋.</small>",
             "mine": "Nothing assigned to you." if req.me else "Pick who you are on the Family tab.",
             "all": "The list is empty. Type something above to start."}[view]))
-    return page(req, data, {"needed": "Needed", "mine": "Mine", "all": "Everything"}[view], "".join(body), view)
+    return page(req, data, {"needed": "Need", "mine": "Mine", "all": "Items"}[view], "".join(body), view)
 
 
 def search_results(req, data, q):
@@ -562,7 +604,7 @@ def search_results(req, data, q):
     extras = ([("tags: " + ", ".join(tags))] if tags else []) + ([f"for {person['name']}"] if person else [])
 
     def add_form(title, buttons, more=False):
-        opts = "".join(f'<option value="{n}"{" selected" if pri == n else ""}>!{n}</option>' for n in (1, 2, 3))
+        opts = "".join(f'<option value="{n}"{" selected" if pri == n else ""}>{n}</option>' for n in (1, 2, 3))
         fields = (f'<div class="addmore"><label>How much <input name="quantity" placeholder="optional" maxlength="50"></label>'
                   f'<label>Finish by <input type="date" name="due"></label>'
                   f'<label>Priority <select name="priority"><option value="">none</option>{opts}</select></label></div>'
@@ -576,6 +618,7 @@ def search_results(req, data, q):
     if name and not exact:
         out.append(add_form(f'“<b>{h(name)}</b>” is new{h(" · " + " · ".join(extras)) if extras else ""}',
                             '<button class="btn go" name="do" value="need">Add &amp; need it</button>'
+                            '<button class="btn ghost" name="do" value="bought">✓ Already bought it</button>'
                             '<button class="btn ghost" name="do" value="list">Just add to list</button>', more=True))
     elif exact and extras:
         out.append(add_form(f'Add {h(" · ".join(extras))} to <b>{h(exact["name"])}</b>?',
@@ -601,10 +644,32 @@ def shop(req, data, tid, got_today):
                 else empty(f"All done at {h(tag['name'])}! 🎉"))
     if got_today:
         body.append(list_box("".join(
-            f'<li class="item gotrow"><span class="main"><s class="name">{h(g["name"])}</s>'
-            f'<small class="meta">{clock(local(g["at"]))} · {h(pname(data, g["by_person"]))}</small></span></li>'
+            bought_row(data, g["item_id"], g["name"], g["by_person"], g["at"], f"/shop/{tid}")
             for g in got_today), "Got today"))
     return page(req, data, f"Shopping: {tag['name']}", "".join(body), "needed", "Shopping mode")
+
+
+# ---- bought tab ----------------------------------------------------------
+
+def bought_page(req, data, log):
+    """What was bought, by day. A box at the top for extras that were never on the list."""
+    back = "/bought"
+    extra = quick_box("/add", "name", "e.g. ice cream", "✓", back=back, fields=hidden("do", "bought"),
+                      hint="Bought something that wasn’t on the list? Type it and tap ✓.",
+                      after=small_input("quantity", "qty", "How much"), suggest=[i["name"] for i in data["items"]])
+    days, out = {}, []
+    for e in log:
+        days.setdefault(local(e["at"]).date(), []).append(e)
+    for d, evs in days.items():
+        n = (datetime.now().astimezone().date() - d).days
+        title = "Today" if n == 0 else "Yesterday" if n == 1 else day(datetime.combine(d, datetime.min.time()))
+        rows_html = "".join(
+            bought_row(data, e["item_id"], e["name"], e["by_person"], e["at"], back,
+                       extra=json.loads(e["prev"] or "{}").get("status") != "needed",
+                       in_cart=e["status"] == "needed") for e in evs)
+        out.append(list_box(rows_html, f"{title} · {len(evs)}"))
+    body = extra + ("".join(out) or empty("Nothing bought in the last 30 days."))
+    return page(req, data, "Done", body, "bought")
 
 
 # ---- one item ----------------------------------------------------------
@@ -631,16 +696,22 @@ def item_page(req, data, it, events):
 
     head = (btn_link(back, "‹ Back", "back")
             + f'<section class="box ihead{" needed" if needed else ""}"><h2>{h(it["name"])}</h2>'
-            f'<div class="meta">{item_meta(it, data)}<br>Got {plural(count, "time")} in total</div>'
+            f'<div class="meta">{item_meta(it, data)}<br>'
+            + (f'Added {when(it["requested_at"])} by {h(pname(data, it["requested_by"]))}<br>' if needed else "")
+            + f'Got {plural(count, "time")} in total</div>'
             f'<div class="acts">{acts}</div>{box}</section>')
 
     def ticks(kind):
-        return "".join(
-            f'<label class="tick" style="--cc:{h(t["color"])}"><input type="checkbox" name="tag" value="{h(t["name"])}"'
-            f'{" checked" if t["id"] in it["tag_ids"] else ""}><span>{h(t["name"])}</span></label>'
-            for t in data["tags"] if t["kind"] == kind)
+        """Pick ONE tag of this type (or none)."""
+        mine = [t for t in data["tags"] if t["kind"] == kind]
+        none = not any(t["id"] in it["tag_ids"] for t in mine)
+        return (f'<div class="pick1"><label class="tick none" style="--cc:#999"><input type="radio" name="tag:{h(kind)}" value=""'
+                f'{" checked" if none else ""}><span>none</span></label>' + "".join(
+                    f'<label class="tick" style="--cc:{h(t["color"])}"><input type="radio" name="tag:{h(kind)}" '
+                    f'value="{h(t["name"])}"{" checked" if t["id"] in it["tag_ids"] else ""}><span>{h(t["name"])}</span></label>'
+                    for t in mine) + '</div>')
     popts = '<option value="">none</option>' + "".join(
-        f'<option value="{n}"{" selected" if it["priority"] == n else ""}>!{n}{" (top)" if n == 1 else ""}</option>'
+        f'<option value="{n}"{" selected" if it["priority"] == n else ""}>{n}{" (top)" if n == 1 else ""}</option>'
         for n in (1, 2, 3))
     people = '<option value="">Anyone</option>' + "".join(
         f'<option value="{p["id"]}"{" selected" if p["id"] == it["assigned_to"] else ""}>{h(p["name"])}</option>'
@@ -653,13 +724,11 @@ def item_page(req, data, it, events):
             f'<label>Priority <select name="priority">{popts}</select></label></div>'
             f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="the vine ones">'
             f'{h(it["notes"])}</textarea></label>'
-            f'<div class="lbl">🏬 Shop</div><div class="ticks">{ticks("shop")}</div>'
-            f'<label>New shop <input name="new_shops" placeholder="e.g. Costco, Target"></label>'
-            f'<div class="lbl">📂 Category</div><div class="ticks">{ticks("category")}</div>'
-            f'<label>New category <input name="new_cats" placeholder="e.g. Vegetables, Dairy"></label>'
-            f'<div class="lbl">🎯 Project</div><div class="ticks">{ticks("project")}</div>'
-            f'<label>New project <input name="new_projects" placeholder="e.g. Wedding, Coding, Trip to India"></label>'
-            f'<button class="btn go">Save</button></form>')
+            + "".join(f'<div class="lbl">{h(t["icon"])} {h(t["name"])}</div><div class="ticks">{ticks(t["key"])}</div>'
+                      f'<label>New {h(t["name"].lower())} <input name="new_{h(t["key"])}" '
+                      f'placeholder="{h("e.g. " + t["example"]) if t["example"] else "type a name"}"></label>'
+                      for t in tag_types(data))
+            + '<button class="btn go">Save</button></form>')
 
     labels = {"needed": "＋ Needed", "done": "✓ Got", "cancelled": "✕ Not needed", "assigned": "🙋 Assigned"}
 
@@ -696,8 +765,9 @@ def tags_page(req, data):
             elif ask == ("delete", t["id"]):
                 box = confirm(f'/tags/{t["id"]}/delete', back, f'Remove <b>{h(t["name"])}</b>?',
                               "Yes, remove", danger=True, small="The items stay.")
-            move = "".join(button_form(f'/tags/{t["id"]}/kind', back, "→ " + KIND_LABEL[o][1],
-                                       "btn mini ghost", hidden("kind", o)) for o in KIND_LABEL if o != kind)
+            move = "".join(button_form(f'/tags/{t["id"]}/kind', back, "→ " + h(o["name"]),
+                                       "btn mini ghost", hidden("kind", o["key"]))
+                           for o in tag_types(data) if o["key"] != kind)
             out.append(named_row(
                 "tags", t, back,
                 f'<a href="/?v=all&amp;t={t["id"]}">{plural(len(its), "item")}</a> · {n_need} needed',
@@ -706,17 +776,29 @@ def tags_page(req, data):
                 + move + remove_link("tags", t["id"]), box))
         return "".join(out)
 
-    new = lambda kind, ph: (f'<form class="box" method="post" action="/tags/new">{hidden("back", back)}{hidden("kind", kind)}'
-                            f'<div class="quick"><input name="name" placeholder="{ph}" aria-label="{ph}" autocomplete="off" '
-                            f'maxlength="60"><button class="btn go">Add</button></div></form>')
-    hints = {"shop": ("Costco, Target, Indian store…", "Where you buy things. Tap 🛒 to shop one store."),
-             "category": ("Vegetables, Dairy, Household…", "What kind of thing it is."),
-             "project": ("Wedding, Coding, Trip to India…", "A bigger goal with its own to-dos.")}
-    body = "".join(f'<h2 class="sect">{KIND_LABEL[k][0]} {KIND_LABEL[k][2]}</h2>'
-                   + new(k, f"New {KIND_LABEL[k][1].lower()}: {hints[k][0]}")
-                   + named_list(hints[k][1], section(k), f"No {KIND_LABEL[k][2].lower()} yet.")
-                   for k in KIND_LABEL)
-    return page(req, data, "Shops, Categories & Projects", body, "tags")
+    def new(kind, ph):
+        return quick_box("/tags/new", "name", ph, "Add", back=back, fields=hidden("kind", kind), maxlength=60)
+    body = ['<p class="hint center">Tags label your items. An item can have many tags. '
+            'Each tag has a type:</p>']
+    for t in data["types"]:
+        body.append(section_title(h(t["icon"]), t["plural"]))
+        if t["special"]:   # Family: the tags are the people
+            names = ", ".join(h(p["name"]) for p in data["people"]) or "nobody yet"
+            body.append(f'<section class="box"><p class="hint">{h(t["hint"])}</p><p>{names}</p>'
+                        f'{btn_link("/people", "Manage family →", "btn ghost mini")}</section>')
+            continue
+        drop = ("" if t["key"] in ("category", "shop", "project") else
+                button_form(f'/tagtypes/{t["key"]}/delete', back, f'Remove the “{h(t["name"])}” type',
+                            "btn ghost mini red"))
+        body.append(new(t["key"], f'New {t["name"].lower()}' + (f': {t["example"]}' if t["example"] else ""))
+                    + named_list(h(t["hint"]) or f'Your {h(t["plural"].lower())}.', section(t["key"]),
+                                 f'No {h(t["plural"].lower())} yet.') + drop)
+    body.append(section_title("＋", "New tag type")
+                + quick_box("/tagtypes/new", "name", "Type name, e.g. Place", "Add", back=back, maxlength=30,
+                            hint="For example Place (Home, Office, Car) or Event (Diwali, Birthday).",
+                            before=small_input("icon", "📍", "Icon", 4)))
+    body = "".join(body)
+    return page(req, data, "Tags", body, "tags")
 
 
 # ---- family page -------------------------------------------------------

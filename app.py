@@ -89,7 +89,15 @@ def act(conn, req, path):
             item_id, evs = db.add_item(conn, req.f1("name"), tags, req.f1("person"), need, me,
                                        priority=req.f1("priority"), due=req.f1("due"),
                                        quantity=req.f1("quantity"))
+            if req.f1("do") == "bought":     # bought something extra, not on the list
+                if req.f1("quantity").strip():
+                    conn.execute("UPDATE items SET quantity=? WHERE id=?",
+                                 (db.clean(req.f1("quantity"), max_len=50), item_id))
+                evs += db.done_item(conn, item_id, me)
         name = db.get_item(conn, item_id)["name"]
+        if req.f1("do") == "bought":
+            req.form["back"] = [views.safe_back(req.f1("back"), "/bought")]
+            return back_to(req, f"{name}: bought ✓", evs)
         req.form["back"] = [f"/?v={'needed' if need else 'all'}#i{item_id}"]
         return back_to(req, f"{name}: needed ✓" if need else f"{name} added to the list", evs)
 
@@ -132,11 +140,11 @@ def act(conn, req, path):
                 return back_to(req, f"{name} is yours to get", db.assign_item(conn, item_id, me, me))
             if what == "save":
                 evs = db.save_item(conn, item_id, req.f1("name"), req.f1("quantity"), req.f1("notes"),
-                                   req.form.get("tag", []), req.f1("assigned_to"), me,
+                                   [v[0] for k, v in req.form.items() if k.startswith("tag:") and v[0]],
+                                   req.f1("assigned_to"), me,
                                    priority=req.f1("priority"), due=req.f1("due"),
-                                   new_shops=req.f1("new_shops").split(","),
-                                   new_cats=req.f1("new_cats").split(","),
-                                   new_projects=req.f1("new_projects").split(","))
+                                   new_tags={k[4:]: v[0].split(",") for k, v in req.form.items()
+                                             if k.startswith("new_")})
                 return back_to(req, "Saved ✓", evs)
             if what in ("archive", "unarchive"):
                 db.archive_item(conn, item_id, what == "archive")
@@ -148,7 +156,16 @@ def act(conn, req, path):
     if path == "/tags/new":
         with db.tx(conn):
             db.tag_id(conn, req.f1("name"), req.f1("kind"))
-        return back_to(req, f'{req.f1("kind").capitalize() or "Category"} added')
+        return back_to(req, "Tag added")
+    if path == "/tagtypes/new":
+        with db.tx(conn):
+            db.add_tag_type(conn, req.f1("name"), req.f1("icon"))
+        return back_to(req, "Tag type added")
+    m = re.fullmatch(r"/tagtypes/([a-z0-9-]+)/delete", path)
+    if m:
+        with db.tx(conn):
+            db.delete_tag_type(conn, m.group(1))
+        return back_to(req, "Tag type removed; its tags moved to Category")
     m = re.fullmatch(r"/tags/(\d+)/([a-z]+)", path)
     if m:
         tid, what = int(m.group(1)), m.group(2)
@@ -161,7 +178,7 @@ def act(conn, req, path):
                 return back_to(req, "Removed")
             if what == "kind":
                 db.set_tag_kind(conn, tid, req.f1("kind"))
-                return back_to(req, f'Moved to {req.f1("kind").capitalize()}s')
+                return back_to(req, "Moved")
             if what == "needall":
                 evs = db.need_all(conn, tid, me)
                 return back_to(req, f"{len(evs)} item{'s' if len(evs) != 1 else ''} marked needed", evs)
@@ -198,6 +215,8 @@ def show(conn, req, path):
         return views.tags_page(req, data)
     if path == "/people":
         return views.people_page(req, data)
+    if path == "/bought":
+        return views.bought_page(req, data, db.bought_log(conn))
     m = re.fullmatch(r"/item/(\d+)", path)
     if m:
         item = next((i for i in data["items"] if i["id"] == int(m.group(1))), None)
@@ -215,103 +234,128 @@ def show(conn, req, path):
 
 
 # ------------------------------------------------------------ HTTP plumbing
+# One function, handle(), turns a request into (status, headers, body).
+# Two thin adapters call it: Handler (python3 app.py, on your Mac) and
+# application (WSGI, used by PythonAnywhere and similar hosts).
+
+def page_response(status, body, ctype="text/html; charset=utf-8", headers=()):
+    data = body.encode() if isinstance(body, str) else body
+    cache = "no-cache" if ctype.startswith(("text/css", "text/javascript", "image")) else "no-store"
+    return status, [("Content-Type", ctype), ("Content-Length", str(len(data))),
+                    ("Cache-Control", cache), *headers], data
+
+
+def redirect_response(location, cookies=()):
+    return 303, [("Location", location), ("Content-Length", "0"), *[("Set-Cookie", c) for c in cookies]], b""
+
+
+def static_response(name):
+    full = os.path.normpath(os.path.join(STATIC, name))
+    if not full.startswith(STATIC + os.sep) or not os.path.isfile(full):
+        return page_response(404, "Not found", "text/plain")
+    with open(full, "rb") as f:
+        return page_response(200, f.read(), TYPES.get(os.path.splitext(full)[1], "application/octet-stream"))
+
+
+def parse_cookies(header):
+    out = {}
+    for part in (header or "").split(";"):
+        k, _, v = part.strip().partition("=")
+        out[k] = v
+    return out
+
+
+def handle(method, raw_path, cookie_header="", body=b"", log=print):
+    """THE request handler: (method, path?query, cookies, body) -> (status, headers, body bytes)."""
+    url = urlparse(raw_path)
+    path = url.path.rstrip("/") or "/"
+    if method == "GET" and path.startswith("/static/"):
+        return static_response(path[len("/static/"):])
+    cookies = parse_cookies(cookie_header)
+    if len(body) > 100_000:
+        return page_response(413, "Too large", "text/plain")
+    form = parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True) if method == "POST" else {}
+
+    if PASSWORD and not hmac.compare_digest(cookies.get("fl", ""), auth_token()):
+        if method == "POST" and path == "/login":
+            if hmac.compare_digest(form.get("password", [""])[0], PASSWORD):
+                return redirect_response("/", [f"fl={auth_token()}; Path=/; HttpOnly; SameSite=Lax; Max-Age={YEAR}"])
+            return page_response(401, views.login_page("Wrong password."))
+        if method == "GET" and path == "/":
+            return page_response(200, views.login_page())
+        return redirect_response("/")
+
+    req = Req(path, parse_qs(url.query), form, cookies)
+    conn = db.connect()
+    try:
+        if method == "GET" and path == "/version":
+            return page_response(200, str(db.version(conn)), "text/plain")
+        if method == "GET" and path == "/export.json":
+            return page_response(200, json.dumps(db.export_all(conn), indent=1), "application/json",
+                                 [("Content-Disposition", 'attachment; filename="family-list-backup.json"')])
+        if method == "POST":
+            result = act(conn, req, path)
+            if result is None:
+                return page_response(404, "Not found", "text/plain")
+            return redirect_response(result.location, result.cookies)
+        html = show(conn, req, path)
+        return redirect_response("/") if html is None else page_response(200, html)
+    except Redirect as r:
+        return redirect_response(r.location, r.cookies)
+    except db.UserError as e:
+        r = back_to(req, err=str(e)) if method == "POST" else Redirect("/?" + urlencode({"err": str(e)}))
+        return redirect_response(r.location)
+    except Exception as e:  # noqa: BLE001
+        log(f"error on {method} {path}: {e!r}")
+        return page_response(500, "Something went wrong. Go back and try again.", "text/plain")
+    finally:
+        conn.close()
+
 
 class Handler(BaseHTTPRequestHandler):
+    """Adapter 1: the built-in server (python3 app.py)."""
     server_version = "FamilyList/1.0"
 
     def log_message(self, fmt, *args):
         if not os.environ.get("QUIET"):
             super().log_message(fmt, *args)
 
-    def send(self, status, body, ctype="text/html; charset=utf-8", headers=()):
-        data = body.encode() if isinstance(body, str) else body
+    def run(self, method):
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n) if 0 < n <= 100_000 else (b"x" * 100_001 if n else b"")
+        status, headers, data = handle(method, self.path, self.headers.get("Cookie"), body,
+                                       lambda m: self.log_error("%s", m))
         self.send_response(status)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store" if not ctype.startswith(("text/css", "image")) else "no-cache")
         for k, v in headers:
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
 
-    def redirect(self, location, cookies=()):
-        self.send_response(303)
-        self.send_header("Location", location)
-        for c in cookies:
-            self.send_header("Set-Cookie", c)
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-
-    def cookies(self):
-        out = {}
-        for part in (self.headers.get("Cookie") or "").split(";"):
-            k, _, v = part.strip().partition("=")
-            out[k] = v
-        return out
-
     def do_GET(self):
-        self.handle_any("GET")
+        self.run("GET")
 
     def do_POST(self):
-        self.handle_any("POST")
+        self.run("POST")
 
-    def handle_any(self, method):
-        url = urlparse(self.path)
-        path = url.path.rstrip("/") or "/"
-        if method == "GET" and path.startswith("/static/"):
-            return self.static(path[len("/static/"):])
-        cookies = self.cookies()
 
-        form = {}
-        if method == "POST":
-            n = int(self.headers.get("Content-Length") or 0)
-            if n > 100_000:
-                return self.send(413, "Too large")
-            form = parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True)
+_ready = False
 
-        if PASSWORD and not hmac.compare_digest(cookies.get("fl", ""), auth_token()):
-            if method == "POST" and path == "/login":
-                if hmac.compare_digest(form.get("password", [""])[0], PASSWORD):
-                    return self.redirect("/", [f"fl={auth_token()}; Path=/; HttpOnly; SameSite=Lax; Max-Age={YEAR}"])
-                return self.send(401, views.login_page("Wrong password."))
-            if method == "GET" and path == "/":
-                return self.send(200, views.login_page())
-            return self.redirect("/")
 
-        req = Req(path, parse_qs(url.query), form, cookies)
-        conn = db.connect()
-        try:
-            if method == "GET" and path == "/version":
-                return self.send(200, str(db.version(conn)), "text/plain")
-            if method == "GET" and path == "/export.json":
-                return self.send(200, json.dumps(db.export_all(conn), indent=1), "application/json",
-                                 [("Content-Disposition", 'attachment; filename="family-list-backup.json"')])
-            if method == "POST":
-                result = act(conn, req, path)
-                if result is None:
-                    return self.send(404, "Not found")
-                return self.redirect(result.location, result.cookies)
-            html = show(conn, req, path)
-            if html is None:
-                return self.redirect("/")
-            return self.send(200, html)
-        except Redirect as r:
-            return self.redirect(r.location, r.cookies)
-        except db.UserError as e:
-            r = back_to(req, err=str(e)) if method == "POST" else Redirect("/?" + urlencode({"err": str(e)}))
-            return self.redirect(r.location)
-        except Exception as e:  # noqa: BLE001
-            self.log_error("error on %s %s: %r", method, path, e)
-            return self.send(500, "Something went wrong. Go back and try again.", "text/plain")
-        finally:
-            conn.close()
-
-    def static(self, name):
-        full = os.path.normpath(os.path.join(STATIC, name))
-        if not full.startswith(STATIC + os.sep) or not os.path.isfile(full):
-            return self.send(404, "Not found", "text/plain")
-        with open(full, "rb") as f:
-            self.send(200, f.read(), TYPES.get(os.path.splitext(full)[1], "application/octet-stream"))
+def application(environ, start_response):
+    """Adapter 2: WSGI (PythonAnywhere). Point the host's WSGI file at this."""
+    global _ready
+    if not _ready:
+        db.init()
+        _ready = True
+    method = environ.get("REQUEST_METHOD", "GET")
+    raw = environ.get("PATH_INFO", "/") + ("?" + environ["QUERY_STRING"] if environ.get("QUERY_STRING") else "")
+    n = int(environ.get("CONTENT_LENGTH") or 0)
+    body = environ["wsgi.input"].read(n) if 0 < n <= 100_000 else (b"x" * 100_001 if n else b"")
+    status, headers, data = handle(method, raw, environ.get("HTTP_COOKIE", ""), body,
+                                   lambda m: print(m, file=environ.get("wsgi.errors", sys.stderr)))
+    reasons = {200: "OK", 303: "See Other", 401: "Unauthorized", 404: "Not Found", 413: "Too Large", 500: "Error"}
+    start_response(f"{status} {reasons.get(status, '')}", headers)
+    return [data]
 
 
 def main():

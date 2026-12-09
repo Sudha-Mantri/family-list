@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("FAMILY_DB", os.path.join(ROOT, "data", "family.db"))
 UNDO_WINDOW = timedelta(minutes=5)
-KINDS = ("shop", "category", "project")
+DEFAULT_NEEDED_BY = timedelta(days=7)   # no date given -> needed within a week
 COLORS = ["#e4572e", "#2e86ab", "#3bb273", "#f2a541", "#8e5cd9",
           "#d6457a", "#17a2b8", "#7a8b99", "#c47f17", "#4361ee"]
 
@@ -33,6 +33,24 @@ CREATE TABLE IF NOT EXISTS tags(
   name TEXT NOT NULL UNIQUE COLLATE NOCASE,
   color TEXT,
   kind TEXT NOT NULL DEFAULT 'category');   -- shop | category | project
+CREATE TABLE IF NOT EXISTS tag_types(
+  key TEXT PRIMARY KEY,                       -- shop, category, project, family, …
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,   -- Shop
+  plural TEXT NOT NULL,                       -- Shops
+  icon TEXT NOT NULL DEFAULT '🏷️',
+  hint TEXT NOT NULL DEFAULT '',
+  example TEXT NOT NULL DEFAULT '',
+  sort INTEGER NOT NULL DEFAULT 0,
+  special INTEGER NOT NULL DEFAULT 0);        -- 1 = Family: its tags are the people
+INSERT OR IGNORE INTO tag_types VALUES
+  ('shop', 'Shop', 'Shops', '🏬', 'Where you buy things. Tap 🛒 to shop one store.',
+   'Costco, Target, Indian store…', 1, 0),
+  ('category', 'Category', 'Categories', '📂', 'What kind of thing it is.',
+   'Vegetables, Dairy, Household…', 2, 0),
+  ('project', 'Project', 'Projects', '🎯', 'A bigger goal with its own to-dos.',
+   'Wedding, Coding, Trip to India…', 3, 0),
+  ('family', 'Family', 'Family', '👪', 'The people: who asked and who gets it. Managed on the Family tab.',
+   '', 4, 1);
 CREATE TABLE IF NOT EXISTS items(
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -155,8 +173,9 @@ def load(db):
         it["tag_ids"] = [int(x) for x in (it["tag_ids"] or "").split(",") if x]
     people = rows(db.execute("SELECT * FROM people ORDER BY name COLLATE NOCASE"))
     tags = rows(db.execute("SELECT * FROM tags ORDER BY name COLLATE NOCASE"))
+    types = rows(db.execute("SELECT * FROM tag_types ORDER BY sort, name"))
     cleared = db.execute("SELECT v FROM meta WHERE k='cleared_at'").fetchone()
-    return {"items": items, "people": people, "tags": tags,
+    return {"items": items, "people": people, "tags": tags, "types": types,
             "person": {p["id"]: p for p in people}, "tag": {t["id"]: t for t in tags},
             "version": version(db), "cleared_at": cleared["v"] if cleared else ""}
 
@@ -179,6 +198,15 @@ def history(db, item_id):
         "ORDER BY at DESC, id DESC LIMIT 200", (item_id,)))
 
 
+def bought_log(db, days=30):
+    """Everything bought in the last N days, newest first (for the Bought tab)."""
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return rows(db.execute(
+        "SELECT e.id, e.at, e.by_person, e.prev, i.id AS item_id, i.name, i.quantity, i.status "
+        "FROM events e JOIN items i ON i.id=e.item_id "
+        "WHERE e.type='done' AND e.undone=0 AND e.at>=? ORDER BY e.at DESC, e.id DESC", (since,)))
+
+
 def done_since(db, tag, since_utc):
     """Items with this tag checked off since a time (for 'Got today' in shop mode)."""
     return rows(db.execute(
@@ -198,7 +226,13 @@ def tag_id(db, name, kind=None):
         return r["id"]
     n = db.execute("SELECT COUNT(*) FROM tags").fetchone()[0]
     return db.execute("INSERT INTO tags(name,color,kind) VALUES(?,?,?)",
-                      (name, COLORS[n % len(COLORS)], kind if kind in KINDS else "category")).lastrowid
+                      (name, COLORS[n % len(COLORS)], kind_or_default(db, kind))).lastrowid
+
+
+def kind_or_default(db, kind):
+    """A real (non-Family) tag type key, or 'category'."""
+    ok = db.execute("SELECT 1 FROM tag_types WHERE key=? AND special=0", (kind or "",)).fetchone()
+    return kind if ok else "category"
 
 
 def person_or_none(db, pid):
@@ -209,9 +243,14 @@ def person_or_none(db, pid):
 
 
 def add_tags(db, item_id, names, kind=None):
+    """Put tags on an item. ONE tag per type: a new shop replaces the old shop, etc."""
     for n in names or []:
         if clean(n, required=False):
-            db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tag_id(db, n, kind)))
+            tid = tag_id(db, n, kind)
+            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN "
+                       "(SELECT id FROM tags WHERE kind=(SELECT kind FROM tags WHERE id=?) AND id<>?)",
+                       (item_id, tid, tid))
+            db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tid))
 
 
 def log(db, item_id, typ, person, note="", prev=None):
@@ -254,9 +293,10 @@ def need_item(db, item_id, person, note="", due=None, quantity=None):
         db.execute("UPDATE items SET quantity=? WHERE id=?", (clean(quantity, max_len=50), item_id))
     if it["status"] == "needed":
         return []                        # already needed: never a duplicate
+    due = due_or_none(due) or (datetime.now().astimezone().date() + DEFAULT_NEEDED_BY).isoformat()
     db.execute("UPDATE items SET status='needed', requested_at=?, requested_by=?, "
                "request_note=?, due=?, archived=0 WHERE id=?",
-               (now(), person, clean(note, max_len=300, required=False), due or None, item_id))
+               (now(), person, clean(note, max_len=300, required=False), due, item_id))
     return [log(db, item_id, "needed", person, note, snapshot(it))]
 
 
@@ -286,7 +326,7 @@ def assign_item(db, item_id, assigned_to, person):
 
 
 def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
-              priority=None, due=None, new_shops=(), new_cats=(), new_projects=()):
+              priority=None, due=None, new_tags=None):
     get_item(db, item_id)
     name = clean(name)
     if db.execute("SELECT 1 FROM items WHERE name=? AND id<>?", (name, item_id)).fetchone():
@@ -296,9 +336,8 @@ def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
                 clean(notes, max_len=1000, required=False), prio(priority), due_or_none(due), item_id))
     db.execute("DELETE FROM item_tags WHERE item_id=?", (item_id,))
     add_tags(db, item_id, tags)
-    add_tags(db, item_id, new_shops, "shop")
-    add_tags(db, item_id, new_cats, "category")
-    add_tags(db, item_id, new_projects, "project")
+    for kind, names in (new_tags or {}).items():     # "new Costco" typed right on the item
+        add_tags(db, item_id, names, kind)
     return assign_item(db, item_id, assigned_to, person)
 
 
@@ -353,7 +392,26 @@ def rename_tag(db, tid, name):
 
 
 def set_tag_kind(db, tid, kind):
-    db.execute("UPDATE tags SET kind=? WHERE id=?", (kind if kind in KINDS else "category", tid))
+    db.execute("UPDATE tags SET kind=? WHERE id=?", (kind_or_default(db, kind), tid))
+
+
+def add_tag_type(db, name, icon=""):
+    """A new kind of tag, e.g. 'Place' (Home, Office) or 'Event' (Diwali)."""
+    name = clean(name, "Type name", 30)
+    key = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "type"
+    if db.execute("SELECT 1 FROM tag_types WHERE key=? OR name=?", (key, name)).fetchone():
+        raise UserError(f'"{name}" already exists.')
+    sort = db.execute("SELECT COALESCE(MAX(sort),0)+1 FROM tag_types WHERE special=0").fetchone()[0]
+    db.execute("INSERT INTO tag_types(key,name,plural,icon,sort) VALUES(?,?,?,?,?)",
+               (key, name, name if name.endswith("s") else name + "s", clean(icon, max_len=4, required=False) or "🏷️", sort))
+
+
+def delete_tag_type(db, key):
+    """Remove a tag type; its tags move to Category. Family and Category stay."""
+    if key in ("category", "family"):
+        raise UserError("That type can’t be removed.")
+    db.execute("UPDATE tags SET kind='category' WHERE kind=?", (key,))
+    db.execute("DELETE FROM tag_types WHERE key=? AND special=0", (key,))
 
 
 def delete_tag(db, tid):
@@ -392,7 +450,7 @@ def delete_person(db, pid):
 
 # ------------------------------------------------------------ backup
 
-TABLES = ("people", "tags", "items", "item_tags", "events")
+TABLES = ("tag_types", "people", "tags", "items", "item_tags", "events")
 
 
 def export_all(db):
@@ -409,5 +467,5 @@ def import_all(db, data):
         for t in TABLES:
             for r in data.get(t, []):
                 cols = list(r)
-                db.execute(f"INSERT INTO {t}({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
+                db.execute(f"INSERT OR REPLACE INTO {t}({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
                            [r[c] for c in cols])

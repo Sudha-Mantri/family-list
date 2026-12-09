@@ -58,6 +58,30 @@
     });
   }
 
+  // 5. voice: a 🎤 button next to the top box (only where the browser supports speech)
+  var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var qbox = document.querySelector('main form input[name="q"]');
+  if (Speech && qbox) {
+    var mic = document.createElement("button");
+    mic.type = "button";
+    mic.className = "btn ghost mic";
+    mic.textContent = "🎤";
+    mic.setAttribute("aria-label", "Say it");
+    qbox.insertAdjacentElement("afterend", mic);
+    mic.addEventListener("click", function () {
+      var rec = new Speech();
+      rec.lang = navigator.language || "en-US";
+      rec.interimResults = false;
+      mic.classList.add("on");
+      rec.onresult = function (e) {
+        qbox.value = e.results[0][0].transcript.replace(/[.!?]$/, "");
+        qbox.form.submit();                       // shows "Add & need it" / the matching items
+      };
+      rec.onend = function () { mic.classList.remove("on"); };
+      rec.start();
+    });
+  }
+
   // 3. message fades
   var note = document.querySelector("[data-fade]");
   if (note) setTimeout(function () { note.classList.add("gone"); setTimeout(function () { note.remove(); }, 700); }, 10000);

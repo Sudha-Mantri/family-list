@@ -53,7 +53,7 @@ FAMILY_PASSWORD=ourSecret PORT=8000 python3 app.py
 
 `views.py` is in two parts:
 
-- **Part A: building blocks.** These are `frame` (the page), `button_form`, `confirm` (the "Are you sure?" box), `quick_box` (input + button), `chip`, `list_box`, `item_row` and `named_row`.
+- **Part A: building blocks.** These are `frame` (the page), `button_form`, `confirm` (the "Are you sure?" box), `quick_box` (input + button, used by every input box), `small_input`, `section_title`, `chip`, `creator_badge`, `owner_badge`, `list_box`, `item_row` (cart/list rows), `bought_row` (bought rows) and `named_row`.
 - **Part B: pages.** Each page is built only from those blocks.
 
 `styles.css` defines each look **once**: one `.btn` (with `.go`, `.ghost`, `.mini` and `.red`), one input style and one `.box`. Colors and sizes are at the top of the file.

@@ -150,13 +150,15 @@ form.one:has(.clearbought) { display: flex; justify-content: flex-end; margin-to
 .act.done { color: var(--green); background: #fff; }
 .act.done:hover::after { content: "✓"; opacity: .35; }
 .act.checked { color: #fff; background: var(--green); }
-.act.cancel { width: 36px; height: 36px; font-size: 16px; color: var(--soft); border-color: var(--line); }
+/* the two row buttons: same size, compact */
+.item .act { width: 34px; height: 34px; font-size: 17px; border-width: 2px; }
+.act.cancel { color: var(--soft); border-color: #d9d4c7; font-weight: 400; }
 button.act { padding: 0; cursor: pointer; font-family: inherit; }
 .quickneed { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; }
 .quickneed input { width: 64px; padding: 8px 6px; font-size: 15px; text-align: center; }
 .item.big .name { font-size: 21px; }
 .item.big .main { padding: 14px 0; }
-.item.big .act { width: 54px; height: 54px; font-size: 26px; }
+.item.big .act { width: 46px; height: 46px; font-size: 22px; }
 
 /* ============ 5. "Are you sure?" box ============ */
 .confirm-row { padding: 0 8px 8px; }
@@ -236,14 +238,40 @@ button.act { padding: 0; cursor: pointer; font-family: inherit; }
 }
 
 /* ============ 8. Priority + finish-by dates ============ */
-.pri { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 8px; font-size: 12px; font-weight: 800;
-       vertical-align: 2px; color: #fff; background: #2e86ab; }
+.pri { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%;
+       font-size: 12px; font-weight: 800; vertical-align: 2px; color: #fff; background: #2e86ab; }
 .pri.p1 { background: #c0392b; }
 .pri.p2 { background: #e67e22; }
-.due { font-weight: 700; color: var(--soft); }
-.due.soon { color: #c96a00; }
-.due.over { color: #c0392b; }
+.needby { font-weight: 700; color: var(--soft); white-space: nowrap; }
+.needby.soon { color: #c96a00; }
+.needby.over { color: #c0392b; }
+/* one compact line under the name: creator · needed-by · tags */
+.item .meta, .item .chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+                            margin-top: 3px; vertical-align: middle; }
+.item .chips { margin-left: 6px; }
 .addmore { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .addmore label { display: flex; flex-direction: column; flex: 1 1 120px; font-size: 13px; color: var(--soft); }
 .sect { margin: 18px 4px 0; font-family: var(--serif); font-weight: normal; font-size: 20px; }
 .seg { overflow-x: auto; scrollbar-width: none; }
+.quick .qtyin { flex: 0 0 70px; width: 70px; }
+.gotrow .one .btn { white-space: nowrap; }
+
+/* ============ 9. People on a row: creator = initials, owner = 🙋 icon ============ */
+.by { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; margin-right: 2px;
+      border: 2px solid var(--cc, #999); border-radius: 50%; font-size: 10px; font-weight: 800; color: var(--cc, #999);
+      background: #fff; vertical-align: middle; }
+.by.none { --cc: #aaa; }
+.owner { display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px 2px 6px; border-radius: 999px;
+         font-size: 13px; font-weight: 700; color: #fff; background: var(--cc, #555); }
+
+/* ============ 10. Pick ONE tag per type: once picked, the others hide ============ */
+.pick1 { display: contents; }
+.pick1:has(input:checked:not([value=""])) .tick:not(.none):not(:has(input:checked)) { display: none; }
+.pick1:has(input:checked:not([value=""])) .tick.none span::after { content: " ✕ change"; }
+.pick1:has(input:checked:not([value=""])) .tick.none span { font-size: 0; padding: 5px 10px; }
+.pick1:has(input:checked:not([value=""])) .tick.none span::after { font-size: 13px; }
+
+/* ============ 11. Voice button ============ */
+.mic { flex: none; padding: 0 10px; font-size: 18px; }
+.mic.on { background: #c0392b; color: #fff; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .6; } }
