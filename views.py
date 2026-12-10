@@ -872,7 +872,7 @@ def tags_page(req, data):
                 f'<a href="/?v=all&amp;t={t["id"]}">{plural(len(its), "item")}</a> · {n_need} needed',
                 (btn_link(f'/shop/{t["id"]}', "🛒 Shop", "") if kind == "shop" else "")
                 + btn_link(f'/tags?ask=needall:{t["id"]}#t{t["id"]}', "Need all…", "")
-                + move + remove_link("tags", t["id"]), box))
+                + remove_link("tags", t["id"]), box))
         return "".join(out)
 
     def new(kind, ph):
