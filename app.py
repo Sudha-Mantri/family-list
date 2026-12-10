@@ -371,7 +371,7 @@ def handle(method, raw_path, cookie_header="", body=b"", log=print):
             if result is None:
                 return page_response(404, "Not found", "text/plain")
             return redirect_response(result.location, result.cookies)
-        html = show(conn, req, path)
+        html = cached_page(conn, req, raw_path, cookies, lambda: show(conn, req, path))
         return redirect_response("/") if html is None else page_response(200, html)
     except Redirect as r:
         return redirect_response(r.location, r.cookies)
@@ -415,6 +415,25 @@ class Handler(BaseHTTPRequestHandler):
 _ready = False
 _lock = threading.Lock()
 _conn = None
+
+
+_pages = {}   # built pages, reused until anything changes (the website's computer is slow)
+
+
+def cached_page(conn, req, raw_path, cookies, build):
+    """Same page, same person, same theme, nothing changed (version), under 2 minutes old → reuse it."""
+    v = db.version(conn)
+    key = (raw_path, cookies.get("me", ""), cookies.get("theme", ""))
+    hit = _pages.get(key)
+    now = _time.time()
+    if hit and hit[0] == v and now - hit[1] < 120:
+        return hit[2]
+    html = build()
+    if html is not None:
+        if len(_pages) > 300 or any(p[0] != v for p in _pages.values()):
+            _pages.clear()
+        _pages[key] = (v, now, html)
+    return html
 
 
 def shared_conn():
