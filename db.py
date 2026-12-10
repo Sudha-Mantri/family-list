@@ -409,7 +409,7 @@ def toggle_organic(db, item_id):
 
 
 def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
-              priority=None, due=None, new_tags=None, organic=False):
+              priority=None, due=None, new_tags=None, organic=False, request_note=None):
     """The item page's Save. Store/Category/name/notes/organic = the ITEM.
     Owner/priority/projects/events = the Todo entry while it's on Todo, else the item's defaults."""
     it = get_item(db, item_id)
@@ -422,6 +422,9 @@ def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
     if on_todo:
         db.execute("UPDATE items SET quantity=?, priority=?, due=? WHERE id=?",
                    (clean(quantity, max_len=60, required=False), prio(priority), due_or_none(due), item_id))
+        if request_note is not None:   # the Todo entry's own note (this time only)
+            db.execute("UPDATE items SET request_note=? WHERE id=?",
+                       (clean(request_note, max_len=300, required=False), item_id))
     else:
         db.execute("UPDATE items SET default_priority=?, default_owner=? WHERE id=?",
                    (prio(priority), person_or_none(db, assigned_to), item_id))

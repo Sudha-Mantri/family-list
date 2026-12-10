@@ -228,3 +228,14 @@ document.addEventListener("click", function (e) {
   var li = b.closest("li"); if (li) li.classList.add("leaving");
   setTimeout(function () { b.form.requestSubmit ? b.form.requestSubmit(b) : b.form.submit(); }, 650);
 });
+
+// 12. ⓘ on a row: tap → the notes show right under the name (tap again to hide).
+document.addEventListener("click", function (e) {
+  var i = e.target.closest(".item .info");
+  if (!i) return;
+  e.preventDefault(); e.stopPropagation();
+  var main = i.closest(".main"), box = main.querySelector(".notebox");
+  if (box) { box.remove(); return; }
+  main.querySelector(".name").insertAdjacentHTML("afterend", '<span class="notebox"></span>');
+  main.querySelector(".notebox").textContent = i.dataset.note;
+}, true);

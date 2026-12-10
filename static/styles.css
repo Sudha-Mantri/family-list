@@ -609,3 +609,12 @@ html:root .gotrow .act.checked svg.mk { width: 22px; height: 22px; }
 html:root .item svg.mk { width: 30px; height: 30px; } html:root .gotrow .act.checked svg.mk { width: 22px; height: 22px; }
 html:root .ttabs input:checked + span { color: #fff; background: var(--green); border-color: var(--green); }
 html:root .ttabs input:checked + span { color: #fff; background: #1B5E3F; border-color: #1B5E3F; }
+/* ⓘ notes */
+.item .info { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 2px; font-size: 19px; font-weight: 400;
+  color: #3B82F6; cursor: pointer; vertical-align: middle; }
+html.dark .item .info { color: #6FB3FF; }
+.item .notebox { display: block; margin: 4px 0 2px; padding: 6px 10px; font-size: 15px; font-weight: 500; border-radius: 8px;
+  color: var(--list-text); background: var(--list-head); border-left: 3px solid #3B82F6; }
+:root .item.cat .notebox { grid-column: 1 / 4; }
+:root .item.cat { grid-template-areas: "name qty . act" "note note note act" "sub sub sub act"; }
+:root .item.cat .notebox { grid-area: note; grid-column: auto; }

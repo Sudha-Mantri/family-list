@@ -175,7 +175,8 @@ def act(conn, req, path):
                                    priority=req.f1("priority"), due=req.f1("due"),
                                    new_tags={k[4:]: v[0].split(",") for k, v in req.form.items()
                                              if k.startswith("new_")},
-                                   organic=req.f1("organic") == "1")
+                                   organic=req.f1("organic") == "1",
+                                   request_note=req.form["request_note"][0] if "request_note" in req.form else None)
                 return back_to(req, "Saved ✓", evs)
             if what == "place":
                 db.set_place(conn, item_id, {k[4:]: v[0] for k, v in req.form.items() if k.startswith("tag:")},

@@ -388,8 +388,6 @@ def item_meta(it, data):
         # the row shows WHO asked (initials) and WHEN it's needed by; the added date is on the item page
         s = f'{creator_badge(data, it["requested_by"])} ' + (due_badge(it) or f'added {when(it["requested_at"])}')
         parts.append(s)
-        if it["request_note"]:
-            parts.append(f'“{h(it["request_note"])}”')
     if it["last_done_at"]:
         parts.append(f'Last got {ago(it["last_done_at"])} ({h(pname(data, it["last_done_by"]))})')
     elif it["status"] != "needed":
@@ -441,7 +439,10 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
     owner = data["person"].get(it["assigned_to"])
     if owner and not hide_owner:          # the Family tag: who is getting it (last, like its type)
         chips += chip(owner["name"], owner["color"])
-    tail = (' <span class="fav" title="Favorite">★</span>' if it.get("starred") else "") + \
+    notes = [x for x in ((it["request_note"] if needed else ""), it["notes"]) if x]
+    info = (f' <span class="info" role="button" tabindex="0" aria-label="Notes" '
+            f'data-note="{h(" · ".join(notes))}">ⓘ</span>' if notes else "")
+    tail = info + (' <span class="fav" title="Favorite">★</span>' if it.get("starred") else "") + \
         pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
                    (h(it["quantity"]) if it["quantity"] else "", "(archived)" if it["archived"] else "") if x)
     if select:
@@ -959,6 +960,8 @@ def item_page(req, data, it, events):
             f'<label>Priority <select name="priority">{popts}</select></label></div>'
             + (f'<div class="two"><label>How much <input name="quantity" value="{h(it["quantity"])}" placeholder="2 lbs" '
                f'maxlength="60"></label><label>Finish by <input type="date" name="due" value="{h(it["due"] or "")}"></label></div>'
+               f'<label>Note for this time <input name="request_note" value="{h(it["request_note"] or "")}" maxlength="300" '
+               f'placeholder="e.g. 1 oolong, 1 milk tea"></label>'
                if needed else "")
             + '<button class="btn go">Save</button></form>')
 
