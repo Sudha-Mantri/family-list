@@ -142,3 +142,14 @@
     });
   });
 })();
+
+// 8. Todo ✕ / ✓: fill the ring, fade the row, then send it (Done tab or back to Items).
+document.addEventListener("click", function (e) {
+  var b = e.target.closest(".quickneed button.act.done, .quickneed button.act.cancel");
+  if (!b) return;
+  e.preventDefault();
+  if (b.classList.contains("hit")) return;
+  b.classList.add("hit");
+  var li = b.closest("li"); if (li) li.classList.add("leaving");
+  setTimeout(function () { b.form.requestSubmit ? b.form.requestSubmit(b) : (b.form.action = b.formAction, b.form.submit()); }, 650);
+});

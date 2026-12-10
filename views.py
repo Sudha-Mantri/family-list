@@ -191,7 +191,7 @@ def frame(title, body, right="", sub="", version=0, tabbar="", dark=False):
   {tabbar}
 </main>
 </div>
-<script src="/static/tiny.js" defer></script>
+<script src="/static/tiny.js?v={asset_v("tiny.js")}" defer></script>
 </body>
 </html>"""
 
@@ -461,7 +461,7 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
                f'<button class="act cancel" formaction="/item/{it["id"]}/cancel" title="Not needed" '
                f'aria-label="Not needed: {h(it["name"])}">✕</button>'
                f'<button class="act done" formaction="/item/{it["id"]}/done" title="Bought it" '
-               f'aria-label="Bought it: {h(it["name"])}"></button></form>')
+               f'aria-label="Bought it: {h(it["name"])}">✓</button></form>')
     else:
         lead = ""
         act = (f'<a class="act {kind}" href="{h(ask_link(back, kind, it["id"], anchor))}" '

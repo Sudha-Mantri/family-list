@@ -292,6 +292,17 @@ def page_response(status, body, ctype="text/html; charset=utf-8", headers=()):
                     ("Cache-Control", cache), *headers], data
 
 
+def squeeze(headers, data, accept=""):
+    """Speed: gzip pages/CSS/JS when the browser accepts it (the Items page shrinks ~10x)."""
+    ctype = dict(headers).get("Content-Type", "")
+    if "gzip" not in (accept or "") or len(data) < 1400 or not ctype.startswith(("text/", "application/json")):
+        return headers, data
+    import gzip
+    data = gzip.compress(data, 6)
+    headers = [(k, str(len(data)) if k == "Content-Length" else v) for k, v in headers]
+    return headers + [("Content-Encoding", "gzip"), ("Vary", "Accept-Encoding")], data
+
+
 def redirect_response(location, cookies=()):
     return 303, [("Location", location), ("Content-Length", "0"), *[("Set-Cookie", c) for c in cookies]], b""
 
@@ -301,7 +312,9 @@ def static_response(name):
     if not full.startswith(STATIC + os.sep) or not os.path.isfile(full):
         return page_response(404, "Not found", "text/plain")
     with open(full, "rb") as f:
-        return page_response(200, f.read(), TYPES.get(os.path.splitext(full)[1], "application/octet-stream"))
+        status, headers, data = page_response(200, f.read(), TYPES.get(os.path.splitext(full)[1], "application/octet-stream"))
+    # links carry ?v=<file time>, so a changed file gets a new URL: safe to cache for a day
+    return status, [(k, "public, max-age=86400" if k == "Cache-Control" else v) for k, v in headers], data
 
 
 def parse_cookies(header):
@@ -372,6 +385,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(n) if 0 < n <= 100_000 else (b"x" * 100_001 if n else b"")
         status, headers, data = handle(method, self.path, self.headers.get("Cookie"), body,
                                        lambda m: self.log_error("%s", m))
+        headers, data = squeeze(headers, data, self.headers.get("Accept-Encoding", ""))
         self.send_response(status)
         for k, v in headers:
             self.send_header(k, v)
@@ -400,6 +414,7 @@ def application(environ, start_response):
     body = environ["wsgi.input"].read(n) if 0 < n <= 100_000 else (b"x" * 100_001 if n else b"")
     status, headers, data = handle(method, raw, environ.get("HTTP_COOKIE", ""), body,
                                    lambda m: print(m, file=environ.get("wsgi.errors", sys.stderr)))
+    headers, data = squeeze(headers, data, environ.get("HTTP_ACCEPT_ENCODING", ""))
     reasons = {200: "OK", 303: "See Other", 401: "Unauthorized", 404: "Not Found", 413: "Too Large", 500: "Error"}
     start_response(f"{status} {reasons.get(status, '')}", headers)
     return [data]

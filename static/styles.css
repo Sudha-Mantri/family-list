@@ -506,3 +506,13 @@ html.dark:root .quick .mic { border-color: #636366; }
 html.dark .needby.soon { color: #FFD60A; }
 .favbar .favshow { color: #8A6400; border-color: #E0A100; background: #fff; white-space: nowrap; }
 html.dark .favbar .favshow { color: #FFD60A; border-color: #FFD60A; background: transparent; }
+
+/* 18. Todo row ✕ / ✓ — small thin grey rings with clear grey marks (both themes).
+   Tap: the ring fills (✓ green, ✕ grey), the row fades, then it leaves Todo. */
+:root .item .quickneed .act { width: 32px; height: 32px; font-size: 18px; font-weight: 700; line-height: 1;
+  color: var(--list-ring); background: transparent; border: 1.5px solid var(--list-ring);
+  transition: background .15s, color .15s, border-color .15s; }
+:root .item .quickneed .act.done:hover::after { content: none; }
+:root .item .quickneed .act.done.hit { color: #fff; background: var(--green); border-color: var(--green); }
+:root .item .quickneed .act.cancel.hit { color: var(--list-row); background: var(--list-soft); border-color: var(--list-soft); }
+.item.leaving { opacity: .35; transition: opacity .5s .2s; }
