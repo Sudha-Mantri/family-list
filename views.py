@@ -825,7 +825,7 @@ def bought_page(req, data, log):
             bought_row(data, e["item_id"], e["name"], e["by_person"], e["at"], back,
                        extra=json.loads(e["prev"] or "{}").get("status") != "needed",
                        in_cart=e["status"] == "needed", event_id=e["id"]) for e in evs)
-        out.append(list_box(rows_html, f"{title} · {len(evs)}"))
+        out.append(list_box(rows_html, title, f"done:{d.isoformat()}", None, f'<span class="count">{len(evs)}</span>'))
     body = extra + ("".join(out) or empty("Nothing bought in the last 30 days."))
     return page(req, data, "Done", body, "bought")
 

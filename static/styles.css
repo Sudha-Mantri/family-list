@@ -591,3 +591,12 @@ html:root .item .quickneed .act.cancel, html:root .item .quickneed .act.done {
 html:root .item .quickneed .act.done.hit { color: #1F9D55; background: transparent; }
 html.dark:root .item .quickneed .act.done.hit { color: #34D27B; }
 html:root .item .quickneed .act.cancel.hit { color: #D93025; background: transparent; }
+/* Done rows = the same row look as every other list (same name font, same row color) */
+html:root .gotrow { background: var(--list-row); }
+html:root .gotrow .name { font-weight: 600; color: var(--list-text); }
+/* the bought ✓: big mark filling its circle */
+html:root .gotrow .act.checked { width: 36px; height: 36px; font-size: 26px; font-weight: 800; border-width: 0;
+  color: #fff; background: #1F9D55; }
+/* ↩ Back in cart: normal-size button, big ↩ */
+html:root .gotrow .btn.mini { height: 36px; padding: 0 14px; font-size: 15px; font-weight: 600; border-radius: 10px; }
+html:root .gotrow .btn.hit { color: #fff; background: #1F9D55; border-color: #1F9D55; }

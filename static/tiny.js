@@ -213,3 +213,14 @@ document.addEventListener("click", function (e) {
     .catch(function () { b.className = was.cls; b.textContent = was.txt; f.action = was.act; alert("Didn't save — try again."); })
     .then(function () { delete b.dataset.busy; });
 });
+
+// 11. Done → ↩ Back in cart: button turns green, row fades, then it goes back to Todo.
+document.addEventListener("click", function (e) {
+  var b = e.target.closest(".gotrow form button");
+  if (!b) return;
+  e.preventDefault();
+  if (b.classList.contains("hit")) return;
+  b.classList.add("hit"); b.textContent = "↩ Back on Todo ✓";
+  var li = b.closest("li"); if (li) li.classList.add("leaving");
+  setTimeout(function () { b.form.requestSubmit ? b.form.requestSubmit(b) : b.form.submit(); }, 650);
+});
