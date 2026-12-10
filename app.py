@@ -150,6 +150,9 @@ def act(conn, req, path):
                 return back_to(req, "Saved ✓", evs)
             if what == "rename":
                 return back_to(req, f"Renamed to {db.rename_item(conn, item_id, req.f1('name'))}")
+            if what == "star":
+                return back_to(req, f"{name}: ★ in Faves" if db.toggle_star(conn, item_id)
+                               else f"{name}: removed from Faves")
             if what == "organic":
                 return back_to(req, f"{name}: organic 🌿" if db.toggle_organic(conn, item_id)
                                else f"{name}: not organic")

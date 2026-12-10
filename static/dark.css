@@ -74,3 +74,5 @@ html.dark .ev.on { color: var(--orange); background: var(--tile); }
   html.dark body { background: #3A3A3C; }   /* phones: the app fills the screen, so it stays black */
   html.dark .app { border-color: #48484A; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
 }
+html.dark .tool.star.on { background: rgba(255, 214, 10, .15); border-color: #FFD60A; color: #FFD60A; }
+html.dark .fav { color: #FFD60A; }

@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS items(
   due TEXT,
   priority INTEGER,              -- 1 (top) .. 3, or NULL = none
   organic INTEGER NOT NULL DEFAULT 0,
+  starred INTEGER NOT NULL DEFAULT 0,   -- ☆ a favorite
   archived INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS item_tags(
@@ -116,6 +117,8 @@ def init():
         db.execute("ALTER TABLE items ADD COLUMN priority INTEGER")
     if "organic" not in [r[1] for r in db.execute("PRAGMA table_info(items)")]:
         db.execute("ALTER TABLE items ADD COLUMN organic INTEGER NOT NULL DEFAULT 0")
+    if "starred" not in [r[1] for r in db.execute("PRAGMA table_info(items)")]:
+        db.execute("ALTER TABLE items ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
     db.execute("UPDATE tag_types SET name='Store', plural='Stores' WHERE key='shop' AND name='Shop'")
     # "Family" people type is now called "Team"
     db.execute("UPDATE tag_types SET name='Team', plural='Team', icon='👪', "
@@ -175,7 +178,8 @@ def load(db):
         (SELECT by_person FROM events e WHERE e.item_id=i.id AND e.type='done' AND e.undone=0
            ORDER BY at DESC, id DESC LIMIT 1) AS last_done_by,
         (SELECT id FROM events e WHERE e.item_id=i.id AND e.type='done' AND e.undone=0
-           ORDER BY at DESC, id DESC LIMIT 1) AS last_done_id
+           ORDER BY at DESC, id DESC LIMIT 1) AS last_done_id,
+        (SELECT count(*) FROM events e WHERE e.item_id=i.id AND e.type='done' AND e.undone=0) AS times_bought
       FROM items i ORDER BY name COLLATE NOCASE"""))
     for it in items:
         it["tag_ids"] = [int(x) for x in (it["tag_ids"] or "").split(",") if x]
@@ -341,6 +345,12 @@ def rename_item(db, item_id, name):
         raise UserError(f'"{name}" already exists. Pick another name.')
     db.execute("UPDATE items SET name=? WHERE id=?", (name, item_id))
     return name
+
+
+def toggle_star(db, item_id):
+    """The ☆ on a row: favorite on/off (shows on the Faves tab)."""
+    db.execute("UPDATE items SET starred=1-starred WHERE id=?", (item_id,))
+    return bool(get_item(db, item_id)["starred"])
 
 
 def toggle_organic(db, item_id):

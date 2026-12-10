@@ -171,7 +171,7 @@ def frame(title, body, right="", sub="Todos · items · team", version=0, tabbar
 <html lang="en"{' class="dark"' if dark else ""}>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>{h(title)} · Huddle</title>
 <link rel="stylesheet" href="/static/styles.css?v={asset_v()}">
 <link rel="stylesheet" href="/static/dark.css?v={asset_v("dark.css")}">
@@ -397,8 +397,11 @@ def item_confirm(kind, it, back):
 
 
 def item_tools(it, back):
-    """Small row tools on the Items tab: ✎ quick rename, 🌿 organic on/off."""
-    return (f'<form class="one" method="post" action="/item/{it["id"]}/rename">{hidden("back", back)}'
+    """Small row tools on the Items tab: ☆ favorite, ✎ quick rename, 🌿 organic on/off."""
+    return (f'<form class="one" method="post" action="/item/{it["id"]}/star">{hidden("back", back)}'
+            f'<button class="tool star{" on" if it.get("starred") else ""}" title="Favorite" '
+            f'aria-label="Favorite: {h(it["name"])}">{"★" if it.get("starred") else "☆"}</button></form>'
+            f'<form class="one" method="post" action="/item/{it["id"]}/rename">{hidden("back", back)}'
             f'{hidden("name", it["name"])}<button class="tool" data-rename="{h(it["name"])}" '
             f'title="Rename" aria-label="Rename {h(it["name"])}">✎</button></form>'
             f'<form class="one" method="post" action="/item/{it["id"]}/organic">{hidden("back", back)}'
@@ -419,7 +422,8 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
     owner = data["person"].get(it["assigned_to"])
     if owner and not hide_owner:          # the Family tag: who is getting it (last, like its type)
         chips += chip(owner["name"], owner["color"])
-    tail = (' <span class="organic" title="Organic">🌿</span>' if it.get("organic") else "") + pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
+    tail = (' <span class="fav" title="Favorite">★</span>' if it.get("starred") else "") + \
+        (' <span class="organic" title="Organic">🌿</span>' if it.get("organic") else "") + pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
                    (h(it["quantity"]) if it["quantity"] else "", "(archived)" if it["archived"] else "") if x)
     if select:
         lead, act = (f'<input type="checkbox" class="pick" name="item" value="{it["id"]}" form="bulk" '
@@ -538,9 +542,11 @@ def groups(data):
     return first + [t for t in types if t[0] not in order] + [("none", "None")]
 
 
-def group_items(items, group, data, tf):
+def group_items(items, group, data, tf, fav_first=False):
     """-> list of (key, title, color, items, shop_tag_id). Inside each group: most urgent first."""
     items = sorted(items, key=urgency)
+    if fav_first:     # Items list: ★ starred first in every group (stable sort keeps the urgency order)
+        items = sorted(items, key=lambda i: not i.get("starred"))
     buckets = {}
     if group == "person":
         for it in items:
@@ -621,17 +627,18 @@ def home(req, data):
     body.append(filters(req, data, group, tf, pf, select))
     if select:
         body.append(bulk_box(req, data))
-    for key, title, color, its, shop_tid in group_items(items, group, data, tf):
+    for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=view == "all"):
         extra = f'<span class="count">{len(its)}</span>'
         if shop_tid and view != "all":
             extra += btn_link(f"/shop/{shop_tid}", "🛒", "gshop")
         tag_group = group in {t["key"] for t in tag_types(data)}
         hide = int(key.rsplit("-", 1)[1]) if tag_group and key.rsplit("-", 1)[-1].isdigit() else None
         body.append(list_box(rows(data, its, ask, shown, back, select=select, hide_tag=hide,
-                                  hide_owner=group == "person" or view == "mine", tools=view == "all"),
+                                  hide_owner=group == "person" or view == "mine",
+                                  tools=view == "all"),
                              title, f"{group}:{key}" if key else "", color, extra))
     n_today = bought_today(data)
-    if n_today and view != "all":
+    if n_today and view in ("needed", "mine"):
         body.append(f'<p class="center"><a href="/bought">✅ {plural(n_today, "thing")} bought today → see Done</a></p>')
     if not items and n_today and view == "needed":
         body.append(empty("All done! 🎉"))
@@ -641,7 +648,11 @@ def home(req, data):
                       "<a href='/?v=all'>📋 Items</a> and tap ＋.</small>",
             "mine": "Nothing assigned to you." if req.me else "Pick who you are on the Team tab.",
             "all": "The list is empty. Type something above to start."}[view]))
-    return page(req, data, {"needed": "Todo", "mine": "Mine", "all": "Items"}[view], "".join(body), view)
+    return page(req, data, {"needed": "Todo", "mine": "Mine", "all": "Items"}[view],
+                "".join(body), view)
+
+
+FAV_WORDS = {"fav", "favs", "fave", "faves", "favorite", "favorites", "★", "☆", "star"}
 
 
 def search_results(req, data, q):
@@ -654,6 +665,8 @@ def search_results(req, data, q):
             return False
         if not low:
             return bool(tag_low)
+        if low in FAV_WORDS:      # type "fav" or ★ to see the starred items
+            return bool(it.get("starred"))
         return low in it["name"].lower() or low in it["notes"].lower() or any(low in t for t in tnames)
 
     hits = [i for i in data["items"] if match(i)]
@@ -672,7 +685,7 @@ def search_results(req, data, q):
                 f'<p class="ctitle">{title}</p>{fields}<div class="cbtns">{buttons}</div></form>')
 
     out = []
-    if name and not exact:
+    if name and not exact and low not in FAV_WORDS:
         out.append(add_form(f'“<b>{h(name)}</b>” is new{h(" · " + " · ".join(extras)) if extras else ""}',
                             '<button class="btn go" name="do" value="need">Add &amp; need it</button>'
                             '<button class="btn ghost" name="do" value="bought">✓ Already bought it</button>'

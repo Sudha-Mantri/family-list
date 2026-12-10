@@ -322,3 +322,21 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--mint); }
 /* theme button: same drawn icon size for sun and moon */
 .theme { display: grid; place-items: center; color: #fff; }
 .theme svg { width: 19px; height: 19px; }
+/* ☆ favorite: on the row tools, and a gold ★ next to the name */
+.tool.star { font-size: 16px; color: var(--soft); }
+.tool.star.on { color: #E0A100; border-color: #E0A100; background: #FFF6D6; }
+.fav { color: #E0A100; font-size: 14px; }
+
+/* ============ 15. Phones: nothing wider than the screen, tabs above Android/iPhone bars ============ */
+html, body { overflow-x: hidden; }
+.tabbar { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+main { padding-bottom: 140px; }
+.ev { font-size: 10.5px; }
+@media (max-width: 480px) {
+  /* Items rows: keep ☆, qty, ＋. Rename and organic live on the item page (tap the name). */
+  .item form.one:has(> .tool:not(.star)) { display: none; }
+  .item .tool { width: 30px; height: 30px; }
+  .quickneed { gap: 4px; }
+  .quickneed input { width: 46px; padding: 7px 4px; }
+  .item { padding-right: 4px; }
+}
