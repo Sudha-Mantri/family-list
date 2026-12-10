@@ -408,7 +408,7 @@ def is_task(it, data):
 
 
 def item_tools(it, back, task=False):
-    """Small row tools on the Items tab: ☆ favorite, ✎ quick rename, 🌿 organic on/off.
+    """Small row tools on the Items tab: ☆ favorite (tap the name for the full page).
     Each comes back to THIS row (#i<id>), so the page doesn't jump to the top."""
     base = back.split("#")[0]
     if "stay=1" not in base:   # after ☆ the list keeps its order (★ move to the top on the next visit)
@@ -416,14 +416,8 @@ def item_tools(it, back, task=False):
     back = base + f'#i{it["id"]}'
     return (f'<form class="one" method="post" action="/item/{it["id"]}/star">{hidden("back", back)}'
             f'<button class="tool star{" on" if it.get("starred") else ""}" title="Favorite" '
-            f'aria-label="Favorite: {h(it["name"])}">{"★" if it.get("starred") else "☆"}</button></form>'
-            f'<form class="one" method="post" action="/item/{it["id"]}/rename">{hidden("back", back)}'
-            f'{hidden("name", it["name"])}<button class="tool bare" data-rename="{h(it["name"])}" '
-            f'title="Rename" aria-label="Rename {h(it["name"])}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></form>'
-            + ('' if task else (
-                f'<form class="one" method="post" action="/item/{it["id"]}/organic">{hidden("back", back)}'
-                f'<button class="tool leaf{" on" if it.get("organic") else ""}" title="Organic" '
-                f'aria-label="Organic: {h(it["name"])}"><span class="lf">🌿</span></button></form>')))
+            f'aria-label="Favorite: {h(it["name"])}">{"★" if it.get("starred") else "☆"}</button></form>')
+
 
 
 def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None, hide_owner=False,
@@ -441,7 +435,7 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
     if owner and not hide_owner:          # the Family tag: who is getting it (last, like its type)
         chips += chip(owner["name"], owner["color"])
     tail = (' <span class="fav" title="Favorite">★</span>' if it.get("starred") else "") + \
-        (' <span class="organic" title="Organic">🌿</span>' if it.get("organic") else "") + pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
+        pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
                    (h(it["quantity"]) if it["quantity"] else "", "(archived)" if it["archived"] else "") if x)
     if select:
         lead, act = (f'<input type="checkbox" class="pick" name="item" value="{it["id"]}" form="bulk" '
@@ -449,14 +443,24 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
     elif not needed:
         # One tap: type how much (optional), tap ＋. Undo shows afterwards.
         lead = ""
-        act = (f'<form class="quickneed" method="post" action="/item/{it["id"]}/need">'
+        qty = ("" if task else
+               f'<input name="quantity" value="{h(it["quantity"])}" placeholder="qty" maxlength="50" '
+               f'aria-label="How much {h(it["name"])}" autocomplete="off" form="nf{it["id"]}">')
+        act = (f'<form class="quickneed" id="nf{it["id"]}" method="post" action="/item/{it["id"]}/need">'
                f'{hidden("back", back + "#" + anchor)}'
-               + ("" if task else
-                  f'<input name="quantity" value="{h(it["quantity"])}" placeholder="qty" maxlength="50" '
-                  f'aria-label="How much {h(it["name"])}" autocomplete="off">')
+               + ("" if tools else qty)
                + f'<button class="act need" aria-label="Need it: {h(it["name"])}">＋</button></form>')
-        if tools:
-            act = item_tools(it, back, task) + act
+        if tools:   # Items: name [qty] on top, tags below; ＋ then ★ on the right
+            lead = qty
+            act = f'<span class="rowacts">{act}{item_tools(it, back, task)}</span>'
+    elif needed and tools:
+        # Items: already on Todo → a filled green ✓ (tap it to take it off Todo)
+        lead = ""
+        act = (f'<span class="rowacts"><form class="quickneed" method="post" action="/item/{it["id"]}/cancel">'
+               f'{hidden("back", back + "#" + anchor)}'
+               f'<button class="act ontodo" title="On Todo — tap to take it off" '
+               f'aria-label="On Todo: {h(it["name"])}. Tap to take it off">✓</button></form>'
+               f'{item_tools(it, back, task)}</span>')
     elif needed:
         # One tap each: ✕ = not needed anymore, ✓ = bought it. Undo shows afterwards.
         lead = ""
@@ -472,10 +476,12 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
     quick = f' data-quick="{it["id"]}"' if tools else ""
     first = it["id"] not in shown
     shown.add(it["id"])
-    out = (f'<li{f" id={anchor}" if first else ""} class="item{" needed" if needed else ""}{" big" if big else ""}">'
-           f'{lead}<a class="main"{quick} href="/item/{it["id"]}?{urlencode({"back": back})}">'
-           f'<span class="name">{h(it["name"])}{tail}</span><small class="meta">{item_meta(it, data)}</small>'
-           f'{f"<span class=chips>{chips}</span>" if chips else ""}</a>{act}</li>')
+    cat = tools and not select
+    main = (f'<a class="main"{quick} href="/item/{it["id"]}?{urlencode({"back": back})}">'
+            f'<span class="name">{h(it["name"])}{tail}</span><span class="sub"><small class="meta">{item_meta(it, data)}</small>'
+            f'{f"<span class=chips>{chips}</span>" if chips else ""}</span></a>')
+    out = (f'<li{f" id={anchor}" if first else ""} class="item{" needed" if needed else ""}{" big" if big else ""}{" cat" if cat else ""}">'
+           + (f'{main}{lead}{act}' if cat else f'{lead}{main}{act}') + '</li>')
     if first and not select and ask[1] == it["id"] and ask[0] in ("need", "done"):
         out += f'<li class="confirm-row">{item_confirm(ask[0], it, back + "#" + anchor)}</li>'
     return out
@@ -938,8 +944,6 @@ def item_page(req, data, it, events):
                   else "When it goes on Todo <small>(defaults)</small>")
     edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3>The item</h3>'
             f'<label>Name <input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
-            f'<label class="check"><input type="checkbox" name="organic" value="1"'
-            f'{" checked" if it.get("organic") else ""}> 🌿 Organic</label>'
             f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="the vine ones">'
             f'{h(it["notes"])}</textarea></label>'
             + tagpick

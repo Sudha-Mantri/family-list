@@ -154,10 +154,10 @@ document.addEventListener("click", function (e) {
   setTimeout(function () { b.form.requestSubmit ? b.form.requestSubmit(b) : (b.form.action = b.formAction, b.form.submit()); }, 650);
 });
 
-// 9. Items: tap a row's name → a small Store/Category box opens right under it (tap again to close).
+// 9. Items: tap a tag on a row → just that tag type's dropdown opens under it (tap again to close).
 document.addEventListener("click", function (e) {
   var a = e.target.closest("a.main[data-quick]");
-  if (!a) return;
+  if (!a || !e.target.closest(".chip[data-k]")) return;   // name → full page; a tag → its dropdown
   e.preventDefault();
   var li = a.closest("li"), open = li.nextElementSibling;
   if (open && open.classList.contains("qrow")) { open.remove(); return; }
@@ -175,4 +175,41 @@ document.addEventListener("click", function (e) {
       if (sels.length === 1) { try { sels[0].showPicker(); } catch (x) { sels[0].focus(); } }
     })
     .catch(function () { location.href = a.href; });
+});
+
+// 10. Items row buttons (＋ / green ＋ / ☆): change in place, no page reload — nothing moves.
+function todoCount(d) {
+  var n = document.querySelector('.tabbar a[href="/?v=needed"] b.n');
+  if (!n) return;
+  var v = (parseInt(n.textContent, 10) || 0) + d;
+  n.textContent = v; n.style.display = v > 0 ? "" : "none";
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest(".item.cat .rowacts button");
+  if (!b) return;
+  e.preventDefault();
+  if (b.dataset.busy) return;
+  b.dataset.busy = "1";
+  var f = b.form, li = b.closest("li"), qty = li && li.querySelector(":scope > input[name=quantity]");
+  var body = new URLSearchParams(new FormData(f));
+  if (qty && b.classList.contains("need")) body.set("quantity", qty.value);
+  // show it straight away
+  var was = { cls: b.className, txt: b.textContent, act: f.action };
+  if (b.classList.contains("need")) {          // ＋ → on Todo: green ＋
+    b.className = "act ontodo"; b.textContent = "✓"; f.action = f.action.replace(/\/need$/, "/cancel");
+    if (qty) qty.style.visibility = "hidden"; todoCount(1);
+  } else if (b.classList.contains("ontodo")) { // green ＋ → off Todo: plain ＋
+    b.className = "act need"; b.textContent = "＋"; f.action = f.action.replace(/\/cancel$/, "/need");
+    if (qty) qty.style.visibility = ""; todoCount(-1);
+  } else if (b.classList.contains("star")) {   // ☆ ↔ ★
+    var on = !b.classList.contains("on");
+    b.classList.toggle("on", on); b.textContent = on ? "★" : "☆";
+    var nm = li.querySelector(".name"), fav = nm && nm.querySelector(".fav");
+    if (on && nm && !fav) nm.insertAdjacentHTML("beforeend", ' <span class="fav" title="Favorite">★</span>');
+    if (!on && fav) fav.remove();
+  }
+  fetch(was.act, { method: "POST", body: body, credentials: "same-origin" })
+    .then(function (r) { if (!r.ok) throw 0; })
+    .catch(function () { b.className = was.cls; b.textContent = was.txt; f.action = was.act; alert("Didn't save — try again."); })
+    .then(function () { delete b.dataset.busy; });
 });

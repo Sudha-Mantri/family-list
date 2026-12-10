@@ -553,3 +553,41 @@ li.qrow .qacts { display: flex; gap: 8px; margin-top: 10px; }
 li.qrow .one label { display: block; font-size: 14px; color: var(--list-soft); }
 li.qrow { padding: 8px 14px; }
 li.qrow select { margin-top: 0; }
+/* Items rows: Name [qty]   …   ＋ ★
+               tags below                */
+:root .item.cat { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "name qty . act" "sub sub sub act";
+  align-items: center; column-gap: 10px; padding: 8px 8px 8px 12px; }
+:root .item.cat .main { display: contents; }
+:root .item.cat .name { grid-area: name; min-width: 0; }
+:root .item.cat .sub { grid-area: sub; margin-top: 3px; }
+:root .item.cat > input[name=quantity] { grid-area: qty; width: 72px; height: 32px; padding: 0 8px; font-size: 14px; text-align: center;
+  border-radius: 10px; border: 1.5px solid var(--list-ring); background: var(--list-field); color: var(--list-text); }
+:root .item.cat .rowacts { grid-area: act; display: flex; align-items: center; gap: 8px; }
+:root .item.cat > input[name=quantity] { height: 28px; width: 64px; } :root .item.cat .sub { margin-top: 2px; }
+/* Items rows: ＋ and ☆ as plain big icons — no circles */
+html:root .item.cat .rowacts .act, html:root .item.cat .rowacts .tool {
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--list-icon); font-size: 30px; font-weight: 400; line-height: 1; }
+html:root .item.cat .rowacts .tool.star.on { color: #F5B700; }
+/* ＋ tapped: green ✓ + green row; after reload the row glows green once */
+html:root .item.cat .rowacts .act.need.hit { color: #fff; background: var(--green); border-radius: 50%; font-size: 24px; }
+.item.added { background: color-mix(in srgb, var(--green) 22%, var(--list-row)) !important; transition: background .2s; }
+@keyframes justadded { from { background: color-mix(in srgb, var(--green) 30%, var(--list-row)); } to { background: var(--list-row); } }
+.item:target { animation: justadded 2.2s ease-out; }
+/* Items: on Todo already = filled green ✓ (same size as ＋) */
+html:root .item.cat .rowacts .act.ontodo { width: 36px; height: 36px; margin: 2px; color: #fff; background: var(--green);
+  border-radius: 50%; font-size: 22px; font-weight: 700; }
+/* on Todo = the ＋ turns green (like ★ turns yellow) — no circle, no box */
+html:root .item.cat .rowacts .act.ontodo { width: 40px; height: 40px; margin: 0; background: transparent; border-radius: 0;
+  font-size: 30px; font-weight: 900; color: #1F9D55; }
+html.dark:root .item.cat .rowacts .act.ontodo { color: #34D27B; }
+html:root .item.cat .rowacts .tool.star, html:root .item.cat .rowacts .tool.star.on { background: transparent; border: 0; box-shadow: none; }
+/* Todo ✕ / ✓: the mark fills its circle */
+:root .item .quickneed .act.cancel, :root .item .quickneed .act.done { width: 36px; height: 36px; font-size: 26px; font-weight: 800; }
+/* Todo ✕ / ✓: big plain marks, no circles (like ★). Tap: ✓ turns green, ✕ turns red, then it goes. */
+html:root .item .quickneed .act.cancel, html:root .item .quickneed .act.done {
+  width: 40px; height: 40px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 30px; font-weight: 800; color: var(--list-ring); }
+html:root .item .quickneed .act.done.hit { color: #1F9D55; background: transparent; }
+html.dark:root .item .quickneed .act.done.hit { color: #34D27B; }
+html:root .item .quickneed .act.cancel.hit { color: #D93025; background: transparent; }

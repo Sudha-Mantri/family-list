@@ -417,8 +417,8 @@ def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
     name = clean(name)
     if db.execute("SELECT 1 FROM items WHERE name=? AND id<>?", (name, item_id)).fetchone():
         raise UserError(f'"{name}" already exists. Pick another name.')
-    db.execute("UPDATE items SET name=?, notes=?, organic=? WHERE id=?",
-               (name, clean(notes, max_len=1000, required=False), 1 if organic else 0, item_id))
+    db.execute("UPDATE items SET name=?, notes=? WHERE id=?",   # organic: no longer used
+               (name, clean(notes, max_len=1000, required=False), item_id))
     if on_todo:
         db.execute("UPDATE items SET quantity=?, priority=?, due=? WHERE id=?",
                    (clean(quantity, max_len=60, required=False), prio(priority), due_or_none(due), item_id))
