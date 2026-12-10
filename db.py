@@ -105,7 +105,7 @@ def now():
 
 def connect():
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
-    db = sqlite3.connect(DB_PATH, timeout=15, isolation_level=None)
+    db = sqlite3.connect(DB_PATH, timeout=15, isolation_level=None, check_same_thread=False)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA journal_mode=WAL")

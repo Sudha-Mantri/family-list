@@ -24,6 +24,8 @@ import json
 import os
 import re
 import sys
+import threading
+import time as _time
 from datetime import datetime, time, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -356,7 +358,8 @@ def handle(method, raw_path, cookie_header="", body=b"", log=print):
         return redirect_response("/")
 
     req = Req(path, parse_qs(url.query), form, cookies)
-    conn = db.connect()
+    _lock.acquire()          # ONE open database connection, reused (opening it on the website's disk is slow)
+    conn = shared_conn()
     try:
         if method == "GET" and path == "/version":
             return page_response(200, str(db.version(conn)), "text/plain")
@@ -379,7 +382,7 @@ def handle(method, raw_path, cookie_header="", body=b"", log=print):
         log(f"error on {method} {path}: {e!r}")
         return page_response(500, "Something went wrong. Go back and try again.", "text/plain")
     finally:
-        conn.close()
+        _lock.release()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -410,6 +413,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 _ready = False
+_lock = threading.Lock()
+_conn = None
+
+
+def shared_conn():
+    global _conn
+    if _conn is None:
+        _conn = db.connect()
+    return _conn
 
 
 def application(environ, start_response):
@@ -422,8 +434,13 @@ def application(environ, start_response):
     raw = environ.get("PATH_INFO", "/") + ("?" + environ["QUERY_STRING"] if environ.get("QUERY_STRING") else "")
     n = int(environ.get("CONTENT_LENGTH") or 0)
     body = environ["wsgi.input"].read(n) if 0 < n <= 100_000 else (b"x" * 100_001 if n else b"")
+    t0 = _time.perf_counter()
     status, headers, data = handle(method, raw, environ.get("HTTP_COOKIE", ""), body,
                                    lambda m: print(m, file=environ.get("wsgi.errors", sys.stderr)))
+    ms = (_time.perf_counter() - t0) * 1000
+    headers = list(headers) + [("Server-Timing", f"app;dur={ms:.1f}")]   # how long OUR code took
+    if ms > 300:
+        print(f"slow {method} {raw}: {ms:.0f} ms", file=environ.get("wsgi.errors", sys.stderr))
     headers, data = squeeze(headers, data, environ.get("HTTP_ACCEPT_ENCODING", ""))
     reasons = {200: "OK", 303: "See Other", 401: "Unauthorized", 404: "Not Found", 413: "Too Large", 500: "Error"}
     start_response(f"{status} {reasons.get(status, '')}", headers)
