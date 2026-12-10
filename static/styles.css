@@ -809,3 +809,13 @@ html:root:root details.box.grp:not(.ttype) > summary .count { margin-left: auto;
   display: inline-grid; place-items: center; border: 1.5px solid #8E8E93; border-radius: 999px; font-size: 13px; color: var(--list-text);
   background: var(--list-row); padding: 0 6px; }
 html:root:root details.box.grp:not(.ttype) > summary { right: 14px; }
+html:root:root details.box.grp:not(.ttype) > summary .gshop { padding: 0 4px; margin-left: 6px; font-size: 18px; line-height: 1; text-decoration: none; }
+/* ONE size for every border title (Details, History, group names) */
+html:root:root h3.legend, html:root:root details.box.grp:not(.ttype) > summary .gname { font-size: 18px; font-weight: 700; }
+/* a collapsed group = a short card with its name on the border (not a squashed strip) */
+html:root:root details.box.grp:not(.ttype):not([open]) { height: 30px; padding: 0; box-sizing: border-box; }
+/* collapsed group: a plain one-line card, name and count inside it */
+html:root:root details.box.grp:not(.ttype):not([open]) { height: auto; padding: 0; margin-top: 10px; }
+html:root:root details.box.grp:not(.ttype):not([open]) > summary { position: static; transform: none; padding: 10px 12px; }
+html:root:root details.box.grp:not(.ttype):not([open]) > summary > * { background: none; }
+html:root:root details.box.grp:not(.ttype):not([open]) > summary .count { background: none; }

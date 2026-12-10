@@ -250,7 +250,7 @@ def tabbar(req, data, tab):
     live = [i for i in data["items"] if i["status"] == "needed" and not i["archived"]]
     mine = sum(1 for i in live if req.me and i["assigned_to"] == req.me)
     # a tab keeps your Group by, but NEVER the search (q) or one-off settings
-    home = (lambda v: link(req, "/", v=v, q=None, sel=None, stay=None)) if req.path == "/" else (lambda v: f"/?v={v}")
+    home = (lambda v: link(req, "/", v=v, q=None, sel=None, stay=None, t=None, p=None)) if req.path == "/" else (lambda v: f"/?v={v}")
     ic = TAB_ICONS
     tabs = [("needed", home("needed"), ic["needed"], "Todo", len(live)),
             ("bought", "/bought", ic["bought"], "Done", 0),
@@ -718,6 +718,8 @@ def home(req, data):
         body.append(fav_bar(data, back))
     for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=False):
         extra = f'<span class="count">{len(its)}</span>'
+        if shop_tid and view != "all":    # 🛒 = this store's shopping page
+            extra += btn_link(f"/shop/{shop_tid}", "🛒", "gshop")
         tag_group = group in {t["key"] for t in tag_types(data)}
         hide = int(key.rsplit("-", 1)[1]) if tag_group and key.rsplit("-", 1)[-1].isdigit() else None
         body.append(list_box(rows(data, its, ask, shown, back, select=select, hide_tag=hide,
