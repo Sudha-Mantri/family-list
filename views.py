@@ -1024,7 +1024,9 @@ def tags_page(req, data):
         counts[tg["kind"]] = counts.get(tg["kind"], 0) + 1
     for t in data["types"]:
         removable = not t["special"] and t["key"] not in ("category", "shop")   # Stores power 🛒 shopping
-        minus = (minus_link(f'/tags?deltype={t["key"]}#tt-{t["key"]}', f'Remove the {t["name"]} type')
+        delurl = f'/tags?deltype={t["key"]}#tt-{t["key"]}'
+        # delete lives INSIDE the opened section, at the bottom — never on the header
+        minus = (f'<p class="deltype">{btn_link(delurl, "Delete this tag type…", "btn ghost mini danger")}</p>'
                  if removable else "")
         ask_box = (confirm(f'/tagtypes/{t["key"]}/delete', back,
                            f'Remove the <b>{h(t["name"])}</b> tag type?', "Yes, remove", danger=True,
@@ -1044,7 +1046,7 @@ def tags_page(req, data):
         body.append(f'<details id="tt-{h(t["key"])}" class="box grp ttype" data-k="tagtype:{h(t["key"])}"'
                     f'{" open" if is_open else ""}>'
                     f'<summary><span class="gname">{h(t["icon"])} {h(t["plural"])}</span>'
-                    f'<span class="count">{n}</span>{minus}</summary>{ask_box}<div class="ttbody">{inner}</div></details>')
+                    f'<span class="count">{n}</span></summary>{ask_box}<div class="ttbody">{inner}{minus}</div></details>')
     body = "".join(body)
     return page(req, data, "Tags", body, "tags")
 

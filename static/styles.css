@@ -618,3 +618,4 @@ html.dark .item .info { color: #6FB3FF; }
 :root .item.cat .notebox { grid-column: 1 / 4; }
 :root .item.cat { grid-template-areas: "name qty . act" "note note note act" "sub sub sub act"; }
 :root .item.cat .notebox { grid-area: note; grid-column: auto; }
+.deltype { margin: 14px 0 4px; text-align: right; } .deltype .btn.danger { color: #D93025; }
