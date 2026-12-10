@@ -76,17 +76,6 @@ html.dark .ev.on { color: var(--orange); background: var(--tile); }
 }
 html.dark .tool.star.on { background: rgba(255, 214, 10, .15); border-color: #FFD60A; color: #FFD60A; }
 html.dark .fav { color: #FFD60A; }
-/* rows a step darker than their group header, so header → rows → buttons read as layers */
-html.dark .items > .item { background: #141416; }
-html.dark .item .meta, html.dark .item small, html.dark .item .qty { color: #B8B8BE; }
-html.dark .item input::placeholder { color: #A1A1A8; }
-html.dark .item input { background: #232326; border-color: #48484A; color: var(--ink); }
-/* whiter text and icons on the rows */
-html.dark .item .name { color: #F5F5F7; }
-html.dark .item .meta, html.dark .item small, html.dark .item .qty { color: #D1D1D6; }
-html.dark .item input::placeholder { color: #C7C7CC; }
-html.dark .item .tool { color: #F2F2F7; border-color: #8E8E93; }
-html.dark .item .tool.leaf:not(.on) { filter: grayscale(1) brightness(1.6); }
 /* bottom tabs: idle icons + labels clearly white, not dim grey */
 html.dark .ev { color: #E5E5EA; }
 html.dark .ev .ic svg { stroke-width: 2.2; }

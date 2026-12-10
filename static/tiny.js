@@ -106,4 +106,9 @@
       b.textContent = all ? "Select all" : "Select none";
     });
   });
+
+  // 6. Team: pick a color -> saved right away
+  document.querySelectorAll("[data-autosubmit]").forEach(function (el) {
+    el.addEventListener("change", function () { el.form.submit(); });
+  });
 })();

@@ -492,6 +492,12 @@ def rename_person(db, pid, name):
     db.execute("UPDATE people SET name=? WHERE id=?", (name, pid))
 
 
+def recolor_person(db, pid, color):
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color or ""):
+        raise UserError("Pick a color.")
+    db.execute("UPDATE people SET color=? WHERE id=?", (color.upper(), pid))
+
+
 def delete_person(db, pid):
     db.execute("DELETE FROM people WHERE id=?", (pid,))
 

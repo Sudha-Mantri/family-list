@@ -235,6 +235,9 @@ def act(conn, req, path):
             if what == "rename":
                 db.rename_person(conn, pid, req.f1("name"))
                 return back_to(req, "Renamed")
+            if what == "color":
+                db.recolor_person(conn, pid, req.f1("color"))
+                return back_to(req, "Color changed")
             if what == "delete":
                 db.delete_person(conn, pid)
                 return back_to(req, "Removed")

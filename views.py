@@ -479,12 +479,14 @@ def rows(data, items, ask, shown, back, **kw):
 # ---- the named row (used by Tags and Family pages) --------------------
 
 def named_row(kind, obj, back, meta, actions, confirm_html="", after_name=""):
-    """Colored dot + rename-in-place + a line of info and actions."""
+    """Tags + Team rows: SAME look as an Items row — dot, plain name, small line under it,
+    round ✎ tool on the right (rename pops a box, like Items)."""
     anchor = f'{kind[0]}{obj["id"]}'
-    return (f'<li id="{anchor}"><div class="trow">{dot(obj["color"])}'
-            f'<form class="inline" method="post" action="/{kind}/{obj["id"]}/rename">{hidden("back", back)}'
-            f'<input name="name" value="{h(obj["name"])}" aria-label="Name" maxlength="60">'
-            f'<button class="btn mini">Rename</button></form>{after_name}</div>'
+    rename = (f'<form class="one" method="post" action="/{kind}/{obj["id"]}/rename">{hidden("back", back)}'
+              f'{hidden("name", obj["name"])}<button class="tool" data-rename="{h(obj["name"])}" '
+              f'title="Rename" aria-label="Rename {h(obj["name"])}">✎</button></form>')
+    return (f'<li id="{anchor}" class="nrow"><div class="ntop">{dot(obj["color"])}'
+            f'<span class="name">{h(obj["name"])}</span>{after_name}{rename}</div>'
             f'<div class="tmeta"><span>{meta}</span><span class="tacts">{actions}</span></div>{confirm_html}</li>')
 
 
@@ -909,8 +911,11 @@ def people_page(req, data):
                       "Yes, remove", danger=True) if ask == ("delete", p["id"]) else ""
         me = ('<span class="you">✓ This is you</span>' if p["id"] == req.me
               else button_form(f'/people/{p["id"]}/me', back, "This is me", "btn mini go"))
+        color = (f'<form class="one pcolor" method="post" action="/people/{p["id"]}/color">{hidden("back", back)}'
+                 f'<input type="color" name="color" value="{h(p["color"])}" aria-label="Color for {h(p["name"])}" '
+                 f'data-autosubmit></form>')
         out.append(named_row("people", p, back, f'<a href="/?p={p["id"]}">{n} to get</a>',
-                             remove_link("people", p["id"]), box, me))
+                             remove_link("people", p["id"]), box, me + color))
     me = data["person"].get(req.me)
     hint = (f"On this phone you are <b>{h(me['name'])}</b>." if me else
             "<b>Who are you?</b> Tap “This is me” next to your name (once per phone), "

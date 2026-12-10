@@ -368,10 +368,7 @@ html.dark .favbar > a { color: #FFD60A; }
 /* Select mode: big actions first */
 .bulkacts { order: -1; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }  /* shown first; Apply stays the Enter-key button */
 /* item rows: all the same background, one clean divider line between them */
-.items > .item { border-bottom: 1px solid #CDD5D1; }
 .items > .item:last-child { border-bottom: 0; }
-html.dark .items > .item { border-bottom-color: #48484A; }
-html.dark .item .tool { color: #C7C7CC; border-color: #636366; background: #2C2C2E; }
 /* row tools all look alike: the 🌿 is not greyed out (it turns green when on) */
 .item .tool.leaf { filter: none; opacity: 1; }
 .item .tool.leaf:not(.on) { filter: grayscale(1); }
@@ -387,18 +384,49 @@ html.dark form.box:not(.search) .quick input { border-color: #636366; background
 /* sun / moon: just the icon, no circle behind it */
 .theme, html.dark .theme { background: transparent; border: 0; }
 .theme svg { width: 22px; height: 22px; }
-/* light mode = mirror of the dark layering: group header tinted, rows white, crisper text + tools */
-html:not(.dark) .grp summary { background: #EEF4F1; }
-html:not(.dark) .item .meta, html:not(.dark) .item small, html:not(.dark) .item .qty { color: #3F4A44; }
-html:not(.dark) .item .name { color: #0B120E; }
-html:not(.dark) .item .tool { color: #2B3530; border-color: #AEB9B3; }
-html:not(.dark) .item input { border-color: #AEB9B3; }
-html:not(.dark) .item input::placeholder { color: #6B7770; }
-/* stronger: header clearly tinted, tools + qty near-black */
-html:not(.dark) .grp summary { background: #E2EEE7; }
-html:not(.dark) .item .tool { color: #111; border-color: #7F8A84; }
-html:not(.dark) .item .tool.leaf:not(.on) { filter: grayscale(1) brightness(.45); }
-html:not(.dark) .item input { border-color: #7F8A84; color: #111; }
-html:not(.dark) .item input::placeholder { color: #2B3530; }
-html:not(.dark) .item .meta, html:not(.dark) .item small { color: #26302B; }
-html:not(.dark) .item .tool.star.on { color: #E0A100; border-color: #E0A100; background: #FFF6D6; }
+
+/* ============ 16. ONE set of list colors for Items, Tags, Team — light + dark swap only the values ============ */
+:root {
+  --list-head: #FFFFFF;   /* group header (Bakery…), tag/person box top */
+  --list-row:  #F1F5F3;   /* each row: a step darker than its header */
+  --list-line: #C9D2CD;   /* line between rows */
+  --list-text: #0B120E;   /* names */
+  --list-soft: #26302B;   /* "Never got yet", counts, small print */
+  --list-icon: #111;      /* ☆ ✎ 🌿 and qty text */
+  --list-ring: #7F8A84;   /* outline of those buttons + qty box */
+  --list-field:#FFFFFF;   /* qty / rename box background */
+}
+html.dark {
+  --list-head: #1C1C1E; --list-row: #141416; --list-line: #48484A; --list-text: #F5F5F7;
+  --list-soft: #D1D1D6; --list-icon: #F2F2F7; --list-ring: #8E8E93; --list-field: #232326;
+}
+:root .grp summary { background: var(--list-head); }
+:root .items > .item, :root .tags > li { background: var(--list-row); border-bottom: 1px solid var(--list-line); }
+:root .tags > li { padding: 10px; }
+:root .items > .item:last-child, :root .tags > li:last-child { border-bottom: 0; }
+:root .item .name, :root .tags > li input[name=name] { color: var(--list-text); }
+:root .item .meta, :root .item small, :root .item .qty, :root .tmeta { color: var(--list-soft); }
+:root .item .tool { color: var(--list-icon); border-color: var(--list-ring); background: var(--list-field); }
+:root .item .tool.leaf:not(.on) { filter: grayscale(1) contrast(1.4); }
+:root .item .tool.star.on { color: #E0A100; border-color: #E0A100; background: #FFF6D6; }
+html.dark:root .item .tool.star.on { color: #FFD60A; border-color: #FFD60A; background: #3A3000; }
+:root .item input, :root .tags > li input[name=name] { color: var(--list-text); background: var(--list-field); border-color: var(--list-ring); }
+:root .item input::placeholder { color: var(--list-soft); }
+/* Tags + Team rows: built like Items rows */
+:root .nrow .ntop { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+:root .nrow .name { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--list-text); }
+:root .nrow .tool { width: 30px; height: 30px; padding: 0; border: 1px solid var(--list-ring); border-radius: 50%;
+  color: var(--list-icon); background: var(--list-field); font-size: 14px; cursor: pointer; }
+:root .nrow .tmeta { margin: 6px 0 0 20px; align-items: center; }
+:root .nrow .tacts { flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+:root .nrow .tacts a, :root .nrow .tacts .btn { font-size: 13px; }
+/* nothing pushes the page wider than the phone */
+.quick input { min-width: 0; }
+:root .nrow .tmeta > span { min-width: 0; }
+:root .nrow .tacts { flex: 1 1 auto; justify-content: flex-start; }
+/* person color picker: a small round swatch */
+.pcolor input[type=color] { width: 30px; height: 30px; padding: 0; border: 1px solid var(--list-ring); border-radius: 50%; background: none; cursor: pointer; }
+.pcolor input[type=color]::-webkit-color-swatch-wrapper { padding: 3px; }
+.pcolor input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+/* dots always visible, even white on white or black on black */
+.dot, .me::before { box-shadow: 0 0 0 1.5px var(--list-ring); }
