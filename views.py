@@ -41,6 +41,9 @@ def _ico(path):
     return (f'<svg class="mk" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" '
             f'stroke-width="3" stroke-linecap="round" stroke-linejoin="round">{path}</svg>')
 I_PLUS, I_CHECK, I_X = _ico('<path d="M12 4v16M4 12h16"/>'), _ico('<path d="M4 12.5l5 5L20 6.5"/>'), _ico('<path d="M6 6l12 12M18 6L6 18"/>')
+_EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+I_EYE = _ico(_EYE).replace('class="mk"', 'class="eye"').replace('stroke-width="3"', 'stroke-width="2"')
+I_EYE_OFF = _ico(_EYE + '<path d="M3 3l18 18"/>').replace('class="mk"', 'class="eye"').replace('stroke-width="3"', 'stroke-width="2"')
 
 
 
@@ -298,14 +301,14 @@ def button_form(action, back, label, cls="btn ghost", fields=""):
             f'<button class="{cls}">{label}</button></form>')
 
 
-def confirm(action, back, title, yes, fields="", danger=False, small=""):
+def confirm(action, back, title, yes, fields="", danger=False, small="", cancel=None):
     """THE 'Are you sure?' box. Used for every need, got, delete, remove…"""
     red = " red" if danger else ""
     small = f"<small>{small}</small>" if small else ""
     return (f'<form class="confirm{red}" method="post" action="{h(action)}">{hidden("back", back)}'
             f'<div class="ctitle">{title}{small}</div>{fields}'
             f'<div class="cbtns"><button class="btn go{red}">{yes}</button>'
-            f'{btn_link(back, "Cancel")}</div></form>')
+            f'{btn_link(cancel or back, "Cancel")}</div></form>')
 
 
 def quick_box(action, name, placeholder, button, method="post", back=None, value="", input_type="text", hint="",
@@ -441,7 +444,7 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
             f'data-note="{h(" · ".join(notes))}">ⓘ</span>' if notes else "")
     tail = info + (' <span class="fav" title="Favorite">★</span>' if it.get("starred") else "") + \
         pri_badge(it) + "".join(f' <span class="qty">{x}</span>' for x in
-                   (h(it["quantity"]) if it["quantity"] else "", "(archived)" if it["archived"] else "") if x)
+                   (h(it["quantity"]) if it["quantity"] else "", "(hidden)" if it["archived"] else "") if x)
     if select:
         lead, act = (f'<input type="checkbox" class="pick" name="item" value="{it["id"]}" form="bulk" '
                      f'aria-label="Select {h(it["name"])}">'), ""
@@ -887,12 +890,21 @@ def item_page(req, data, it, events):
     if ask[0] in ("need", "done"):
         box = item_confirm(ask[0], it, me_url)
     elif ask[0] == "delete":
-        box = confirm(act + "delete", back, f'Delete <b>{h(it["name"])}</b> and all its history forever?',
-                      "Yes, delete forever", danger=True, small="Tip: Archive hides it but keeps the history.")
+        box = confirm(act + "delete", back, f'This permanently deletes <b>{h(it["name"])}</b> from Items and Todo, with its history. '
+                      f'Can’t be undone.',
+                      "Yes, delete forever", danger=True, cancel=me_url)
+    elif ask[0] == "hide":
+        box = confirm(act + "archive", me_url, f'Hide <b>{h(it["name"])}</b>? It leaves Items, Favorites and store lists. '
+                      f'History is kept. To unhide: search for it, open it, tap the eye.', "Yes, hide")
+    elif ask[0] == "unhide":
+        box = confirm(act + "unarchive", me_url, f'Unhide <b>{h(it["name"])}</b>? It comes back on Items.', "Yes, unhide")
 
     head = (btn_link(back, "‹ Back", "back")
             + f'<section class="box ihead{" needed" if needed else ""}"><div class="ititle"><h2 class="legend">{h(it["name"])}</h2>'
-            + btn_link(ask_link(me_url, "delete", it["id"]), "🗑 Delete from Items", "btn ghost red mini legend-r") + '</div>'
+            + '<span class="legend-r trash">'
+            + (btn_link(ask_link(me_url, "unhide", it["id"]), I_EYE, "ico") if it["archived"]
+               else btn_link(ask_link(me_url, "hide", it["id"]), I_EYE_OFF, "ico"))
+            + btn_link(ask_link(me_url, "delete", it["id"]), "🗑", "ico") + '</span></div>'
             f'<div class="meta metarow"><span>{item_meta(it, data)}</span>'
             + (f'<span class="added">Added {when(it["requested_at"])} by {h(pname(data, it["requested_by"]))}</span>' if needed else "")
             + '</div>'
@@ -951,8 +963,8 @@ def item_page(req, data, it, events):
                   else "When it goes on Todo <small>(defaults)</small>")
     edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3 class="legend">Details</h3>'
             f'<label class="trow"><span>Name</span><input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
-            f'<label class="trow"><span>Notes</span><input name="notes" value="{h(it["notes"])}" maxlength="1000" '
-            f'placeholder="Add notes if any"></label>'
+            f'<textarea class="notesbox" name="notes" rows="2" maxlength="1000" aria-label="Notes" '
+            f'placeholder="Add notes if any">{h(it["notes"])}</textarea>'
             + tagpick
             + f'<h3 class="todohead">{todo_title}</h3>'
             f'<div class="two"><label>Who does it <select name="assigned_to">{people}</select></label>'
@@ -974,11 +986,7 @@ def item_page(req, data, it, events):
     history = (f'<section class="box hist"><h3 class="legend">History</h3>'
                f'<ul>{"".join(map(hist_row, events)) or "<li>No history yet.</li>"}</ul></section>')
 
-    tools = ('<div class="box acts">'
-             + button_form(act + ("unarchive" if it["archived"] else "archive"), me_url,
-                           "Show it again (unarchive)" if it["archived"] else "Archive (hide)")
- + "</div>")
-    return page(req, data, it["name"], head + edit + history + tools)
+    return page(req, data, it["name"], head + edit + history)
 
 
 # ---- tags page ---------------------------------------------------------

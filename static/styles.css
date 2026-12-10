@@ -732,3 +732,12 @@ html:root:root .box.hist { position: relative; overflow: visible; margin-top: 26
 html:root:root .ihead .legend-r { position: absolute; top: 0; right: 14px; transform: translateY(-50%); margin: 0;
   background: linear-gradient(to bottom, var(--page) 50%, var(--boxbg) 50%); padding: 3px 10px; font-size: 13px; }
 html:root:root .ititle { min-height: 10px; }
+/* Notes: no label, full width, 3 lines */
+html:root:root form.edit > .notesbox { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; min-height: 0; height: 52px; resize: vertical; font: inherit; }
+/* Delete = bare trash can on the border, no box */
+html:root:root .ihead .legend-r.trash { border: 0; padding: 0 8px; font-size: 22px; line-height: 1; text-decoration: none; min-height: 0; box-shadow: none; }
+/* Hide + delete: two bare icons on the right border */
+html:root:root .ihead .legend-r.trash { display: flex; gap: 6px; }
+html:root:root .ihead .legend-r.trash .ico { text-decoration: none; padding: 0 4px; }
+html:root:root .ihead .legend-r.trash { align-items: center; }
+html:root:root .ihead .legend-r.trash svg.eye { width: 24px; height: 24px; color: var(--list-soft); display: block; }

@@ -194,7 +194,7 @@ def act(conn, req, path):
                                else f"{name}: not organic")
             if what in ("archive", "unarchive"):
                 db.archive_item(conn, item_id, what == "archive")
-                return back_to(req, f"{name} archived" if what == "archive" else f"{name} is back")
+                return back_to(req, f"{name} hidden" if what == "archive" else f"{name} is back")
             if what == "delete":
                 db.delete_item(conn, item_id)
                 return back_to(req, f"{name} deleted")
