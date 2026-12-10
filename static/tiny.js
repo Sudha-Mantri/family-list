@@ -276,3 +276,4 @@ document.addEventListener("click", function (e) {
   if (!x) { x = document.createElement("div"); x.id = "hourglass"; x.textContent = "⏳"; document.body.appendChild(x); }
 });
 window.addEventListener("pageshow", function () { var x = document.getElementById("hourglass"); if (x) x.remove(); });
+

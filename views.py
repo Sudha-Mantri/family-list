@@ -389,11 +389,7 @@ def item_meta(it, data):
         # the row shows WHO asked (initials) and WHEN it's needed by; the added date is on the item page
         s = f'{creator_badge(data, it["requested_by"])} ' + (due_badge(it) or f'added {when(it["requested_at"])}')
         parts.append(s)
-    if it["last_done_at"]:
-        parts.append(f'Last got {ago(it["last_done_at"])} ({h(pname(data, it["last_done_by"]))})')
-    elif it["status"] != "needed":
-        parts.append("Never got yet")
-    return "<br>".join(parts)
+    return "<br>".join(parts)   # no "last got / never got" stats
 
 
 def item_confirm(kind, it, back):
@@ -882,9 +878,9 @@ def item_page(req, data, it, events):
     count = sum(1 for e in events if e["type"] == "done")
 
     if needed:
-        acts = (btn_link(ask_link(me_url, "done", it["id"]), "✓ Got it…", "btn go")
+        acts = (btn_link(ask_link(me_url, "done", it["id"]), "✓ Already done", "btn ghost")
                 + button_form(act + "grab", me_url, "🙋 I’ll do it")
-                + button_form(act + "cancel", me_url, "Not needed anymore"))
+                + button_form(act + "cancel", me_url, "✕ Not needed"))
     else:
         acts = btn_link(ask_link(me_url, "need", it["id"]), "＋ Need it…", "btn go")
     box = ""
@@ -895,10 +891,11 @@ def item_page(req, data, it, events):
                       "Yes, delete forever", danger=True, small="Tip: Archive hides it but keeps the history.")
 
     head = (btn_link(back, "‹ Back", "back")
-            + f'<section class="box ihead{" needed" if needed else ""}"><h2>{h(it["name"])}</h2>'
-            f'<div class="meta">{item_meta(it, data)}<br>'
-            + (f'Added {when(it["requested_at"])} by {h(pname(data, it["requested_by"]))}<br>' if needed else "")
-            + f'Got {plural(count, "time")} in total</div>'
+            + f'<section class="box ihead{" needed" if needed else ""}"><div class="ititle"><h2>{h(it["name"])}</h2>'
+            + btn_link(ask_link(me_url, "delete", it["id"]), "🗑 Delete item", "btn ghost red mini") + '</div>'
+            f'<div class="meta metarow"><span>{item_meta(it, data)}</span>'
+            + (f'<span class="added">Added {when(it["requested_at"])} by {h(pname(data, it["requested_by"]))}</span>' if needed else "")
+            + '</div>'
             f'<div class="acts">{acts}</div>{box}</section>')
 
     def ticks(kind, picked):
@@ -933,7 +930,7 @@ def item_page(req, data, it, events):
         if multi:   # projects/events: keep ticked to keep, untick to drop; add one more below
             now = "".join(f'<label class="tick" style="--cc:{h(x["color"])}"><input type="checkbox" name="tag:{h(k)}" '
                           f'value="{h(x["name"])}" checked><span>{h(x["name"])}</span></label>' for x in cur) or '<i>none</i>'
-            pick = (f'<select name="tag:{h(k)}"><option value="">— add a {h(kname)} —</option>'
+            pick = (f'<select name="tag:{h(k)}"><option value="">— add {"an" if kname[:1] in "aeiou" else "a"} {h(kname)} —</option>'
                     + "".join(f'<option value="{h(x["name"])}">{h(x["name"])}</option>' for x in mine if x not in cur)
                     + '</select>')
         else:
@@ -948,11 +945,11 @@ def item_page(req, data, it, events):
                        for t in types)
     tagpick = (f'<style>{show_css}</style><div class="tagpick"><div class="ttabs">' + "".join(
         f'<label><input class="ttr" type="radio" name="_tt" value="{h(t["key"])}"{" checked" if i == 0 else ""}>'
-        f'<span>{h(t["icon"])} {h(t["name"])}</span></label>' for i, t in enumerate(types))
+        f'<span>{h(t["name"])}</span></label>' for i, t in enumerate(types))
         + '</div>' + "".join(tag_panel(t) for t in types) + '</div>')
     todo_title = ("On Todo now <small>(this time only)</small>" if needed
                   else "When it goes on Todo <small>(defaults)</small>")
-    edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3>The item</h3>'
+    edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}'
             f'<label>Name <input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
             f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="Add any extra notes (optional)">'
             f'{h(it["notes"])}</textarea></label>'
@@ -967,7 +964,7 @@ def item_page(req, data, it, events):
                if needed else "")
             + '<button class="btn go">Save</button></form>')
 
-    labels = {"needed": "＋ Needed", "done": "✓ Got", "cancelled": "✕ Not needed", "assigned": "🙋 Assigned"}
+    labels = {"needed": "＋ Todo", "done": "✓ Done", "cancelled": "✕ Todo", "assigned": "🙋 Assigned"}
 
     def hist_row(e):
         extra = (" to " + h(pname(data, int(e["note"]) if e["note"].isdigit() else None, "anyone"))
@@ -980,7 +977,7 @@ def item_page(req, data, it, events):
     tools = ('<div class="box acts">'
              + button_form(act + ("unarchive" if it["archived"] else "archive"), me_url,
                            "Show it again (unarchive)" if it["archived"] else "Archive (hide)")
-             + btn_link(ask_link(me_url, "delete", it["id"]), "Delete…", "btn ghost red") + "</div>")
+ + "</div>")
     return page(req, data, it["name"], head + edit + history + tools)
 
 

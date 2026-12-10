@@ -622,3 +622,78 @@ html.dark .item .info { color: #6FB3FF; }
 /* ⏳ while a tab you came back to is updating */
 #hourglass { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 99; padding: 6px 12px; font-size: 18px;
   border-radius: 999px; background: var(--list-head); border: 1px solid var(--list-line); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+
+/* ===== ONE button language (both themes) =====
+   ACTION      = solid green, white text, square-ish corners (10px)   → Save, Got it, Add, Add all
+   SECONDARY   = outline only, same shape                            → I'll do it, Not needed, Back in cart
+   CHOICE      = pill; the chosen one is a white pill, no hand cursor → Store/Category/Project/Event, Group by
+   INPUT       = dark box, thin border (you type)                     */
+html:root:root .btn { border-radius: 10px; cursor: pointer; }
+html:root:root .btn.go, html:root:root .btn.mini.go {
+  color: #fff; background: #1F7A4D; border: 1.5px solid #1F7A4D; font-weight: 700; }
+html:root:root .btn.go:hover { background: #1B6B44; }
+html:root:root .btn.ghost, html:root:root .btn.mini:not(.go) {
+  color: var(--list-text); background: transparent; border: 1.5px solid var(--list-ring); }
+html:root:root .btn.red, html:root:root .btn.danger { color: #E5484D; border-color: #E5484D; }
+html:root:root .btn.go.red { color: #fff; background: #D93025; border-color: #D93025; }
+/* choices: chosen = white pill (dark) / black pill (light), not clickable-looking */
+html:root:root .ttabs span { border-radius: 999px; cursor: pointer; }
+html:root:root .ttabs input:checked + span { color: var(--list-row); background: var(--list-text); border-color: var(--list-text); cursor: default; }
+/* tag types = LEFT-side tabs; the chosen tab's Current/New sits on the right */
+html:root:root .tagpick { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+html:root:root .ttabs { grid-column: 1; grid-row: 1; flex-direction: column; flex-wrap: nowrap; gap: 6px; margin: 0; }
+html:root:root .ttabs label { display: block; }
+html:root:root .ttabs span { display: block; padding: 9px 12px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
+html:root:root .tpanel { grid-column: 2; grid-row: 1; }
+/* SECONDARY action = light green (still clearly an action; main action = solid green) */
+html:root:root .btn.ghost:not(.red):not(.danger), html:root:root .btn.mini:not(.go):not(.red):not(.danger) {
+  color: #1F7A4D; background: #E3F3EA; border: 1.5px solid #7CC49E; }
+html.dark:root:root .btn.ghost:not(.red):not(.danger), html.dark:root:root .btn.mini:not(.go):not(.red):not(.danger) {
+  color: #8FE0B2; background: #173B2A; border: 1.5px solid #2F7A54; }
+/* Save before anything changed = green outline, no fill */
+html:root:root .btn.go.idle { color: #1F7A4D; background: transparent; border: 1.5px solid #1F7A4D; }
+html.dark:root:root .btn.go.idle { color: #5FD08F; background: transparent; border: 1.5px solid #2F9E63; }
+/* idle Save: text = normal text color (black in light, white in dark); only the outline is green */
+html:root:root .btn.go.idle, html.dark:root:root .btn.go.idle { color: var(--list-text); }
+html:root:root .btn.go.idle, html.dark:root:root .btn.go.idle { border-width: 2.5px; font-weight: 700; padding-left: 22px; padding-right: 22px; }
+/* left tabs JOINED to their card: the chosen tab is the same color as the card and runs into it */
+html:root:root .tagpick { gap: 0; }
+html:root:root .ttabs { gap: 2px; padding-top: 8px; }
+html:root:root .ttabs span { padding: 10px 16px; border-radius: 10px 0 0 10px; border: 1px solid transparent; border-right: 0;
+  background: transparent; color: var(--list-soft); font-weight: 500; }
+html:root:root .ttabs input:checked + span { position: relative; z-index: 1; margin-right: -1px; color: var(--list-text); font-weight: 700;
+  background: var(--list-head); border-color: var(--list-line); }
+html:root:root .tpanel { border-radius: 0 12px 12px 12px; border: 1px solid var(--list-line); background: var(--list-head); min-height: 100%; }
+html:root:root .ttabs { padding-top: 0; } html:root:root .tpanel { border-top-left-radius: 0; }
+.metarow { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .metarow .added { text-align: right; }
+/* SECONDARY buttons = exactly like idle Save: green outline, no fill, normal text color */
+html:root:root .btn.ghost:not(.red):not(.danger), html:root:root .btn.mini:not(.go):not(.red):not(.danger),
+html.dark:root:root .btn.ghost:not(.red):not(.danger), html.dark:root:root .btn.mini:not(.go):not(.red):not(.danger) {
+  color: var(--list-text); background: transparent; border: 2.5px solid #1F7A4D; font-weight: 700; }
+html.dark:root:root .btn.ghost:not(.red):not(.danger), html.dark:root:root .btn.mini:not(.go):not(.red):not(.danger),
+html.dark:root:root .btn.go.idle { border-color: #2F9E63; }
+/* EVERY button: green outline, no fill, normal text. (Only exception: Save after a change = solid green.) */
+html:root:root .btn:not(.red):not(.danger), html.dark:root:root .btn:not(.red):not(.danger) {
+  color: var(--list-text); background: transparent; border: 2.5px solid #1F7A4D; font-weight: 700; }
+html.dark:root:root .btn:not(.red):not(.danger) { border-color: #2F9E63; }
+html:root:root form.edit .btn.go:not(.idle), html.dark:root:root form.edit .btn.go:not(.idle) {
+  color: #fff; background: #1F7A4D; border-color: #1F7A4D; }
+html:root:root .quick .mic { border-radius: 50%; }
+/* left tabs: every tab is a visible box; the chosen one joins the card; card corners follow the chosen tab */
+html:root:root .tagpick { align-items: stretch; }
+html:root:root .ttabs { gap: 6px; }
+html:root:root .ttabs span { background: var(--list-field); border: 1px solid var(--list-line); border-right: 0; color: var(--list-soft); margin-right: 8px; }
+html:root:root .ttabs input:checked + span { background: var(--list-head); color: var(--list-text); margin-right: -1px; }
+html:root:root .tpanel { align-self: stretch; border-radius: 12px; }
+html:root:root .tagpick:has(.ttabs label:first-child input:checked) .tpanel { border-top-left-radius: 0; }
+html:root:root .tagpick:has(.ttabs label:last-child input:checked) .tpanel { border-bottom-left-radius: 0; }
+.ititle { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .ititle h2 { margin: 0; }
+/* chosen tab + its card = one shape with a GREEN outline; other tabs grey */
+html:root:root .ttabs input:checked + span { border: 2px solid #1F7A4D; border-right: 0; margin-right: -2px; }
+html:root:root .tpanel { border: 2px solid #1F7A4D; }
+html.dark:root:root .ttabs input:checked + span, html.dark:root:root .tpanel { border-color: #2F9E63; }
+html.dark:root:root .ttabs input:checked + span { border-right: 0; }
+/* Save = same as every button (green outline), no exception */
+html:root:root form.edit .btn.go:not(.idle), html.dark:root:root form.edit .btn.go:not(.idle) {
+  color: var(--list-text); background: transparent; border: 2.5px solid #1F7A4D; }
+html.dark:root:root form.edit .btn.go { border-color: #2F9E63; }
