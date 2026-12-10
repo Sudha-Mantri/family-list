@@ -81,6 +81,11 @@ CREATE TABLE IF NOT EXISTS events(
   prev TEXT,                     -- item state before, for Undo
   undone INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS events_item ON events(item_id, type, at);
+-- the Todo entry's OWN project/event tags (this time only); the item's own tags are its defaults
+CREATE TABLE IF NOT EXISTS todo_tags(
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  PRIMARY KEY(item_id, tag_id));
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 INSERT OR IGNORE INTO meta VALUES('version','0');
 """
@@ -119,6 +124,12 @@ def init():
         db.execute("ALTER TABLE items ADD COLUMN organic INTEGER NOT NULL DEFAULT 0")
     if "starred" not in [r[1] for r in db.execute("PRAGMA table_info(items)")]:
         db.execute("ALTER TABLE items ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
+    # item DEFAULTS for Todo (owner / priority); the plain columns are the Todo entry's own
+    cols = [r[1] for r in db.execute("PRAGMA table_info(items)")]
+    if "default_owner" not in cols:
+        db.execute("ALTER TABLE items ADD COLUMN default_owner INTEGER REFERENCES people(id) ON DELETE SET NULL")
+    if "default_priority" not in cols:
+        db.execute("ALTER TABLE items ADD COLUMN default_priority INTEGER")
     db.execute("UPDATE tag_types SET name='Store', plural='Stores' WHERE key='shop' AND name='Shop'")
     # "Family" people type is now called "Team"
     db.execute("UPDATE tag_types SET name='Team', plural='Team', icon='👪', "
@@ -177,6 +188,7 @@ def load(db):
     items = rows(db.execute("""
       SELECT i.*,
         (SELECT group_concat(tag_id) FROM item_tags WHERE item_id=i.id) AS tag_ids,
+        (SELECT group_concat(tag_id) FROM todo_tags WHERE item_id=i.id) AS todo_tag_ids,
         (SELECT at FROM events e WHERE e.item_id=i.id AND e.type='done' AND e.undone=0
            ORDER BY at DESC, id DESC LIMIT 1) AS last_done_at,
         (SELECT by_person FROM events e WHERE e.item_id=i.id AND e.type='done' AND e.undone=0
@@ -187,6 +199,7 @@ def load(db):
       FROM items i ORDER BY name COLLATE NOCASE"""))
     for it in items:
         it["tag_ids"] = [int(x) for x in (it["tag_ids"] or "").split(",") if x]
+        it["todo_tag_ids"] = [int(x) for x in (it["todo_tag_ids"] or "").split(",") if x]
     people = rows(db.execute("SELECT * FROM people ORDER BY name COLLATE NOCASE"))
     tags = rows(db.execute("SELECT * FROM tags ORDER BY name COLLATE NOCASE"))
     types = rows(db.execute("SELECT * FROM tag_types ORDER BY sort, name"))
@@ -263,8 +276,10 @@ def add_tags(db, item_id, names, kind=None):
     for n in names or []:
         if clean(n, required=False):
             tid = tag_id(db, n, kind)
+            # ONE store, ONE category per item; projects and events: as many as you like
             db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN "
-                       "(SELECT id FROM tags WHERE kind=(SELECT kind FROM tags WHERE id=?) AND id<>?)",
+                       "(SELECT id FROM tags WHERE kind=(SELECT kind FROM tags WHERE id=?) AND id<>? "
+                       " AND kind NOT IN ('project','event'))",
                        (item_id, tid, tid))
             db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tid))
 
@@ -275,8 +290,14 @@ def log(db, item_id, typ, person, note="", prev=None):
         (item_id, typ, person, now(), note or "", json.dumps(prev) if prev else None)).lastrowid
 
 
-def snapshot(item):
-    return {k: item[k] for k in SNAP}
+def snapshot(item, db=None):
+    snap = {k: item[k] for k in SNAP}
+    if db is not None:   # the Todo entry's own project/event tags, so Undo and history keep them
+        snap["todo_tags"] = [r[0] for r in db.execute("SELECT tag_id FROM todo_tags WHERE item_id=?", (item["id"],))]
+    return snap
+
+
+TODO_KINDS = ("project", "event")   # tag types that belong to the Todo entry (item has them as defaults)
 
 
 # ------------------------------------------------------------ item actions
@@ -311,16 +332,24 @@ def need_item(db, item_id, person, note="", due=None, quantity=None):
         return []                        # already needed: never a duplicate
     due = due_or_none(due) or (datetime.now().astimezone().date() + DEFAULT_NEEDED_BY).isoformat()
     db.execute("UPDATE items SET status='needed', requested_at=?, requested_by=?, "
-               "request_note=?, due=?, archived=0 WHERE id=?",
+               "request_note=?, due=?, archived=0, "
+               "assigned_to=COALESCE(assigned_to, default_owner), priority=COALESCE(priority, default_priority) "
+               "WHERE id=?",
                (now(), person, clean(note, max_len=300, required=False), due, item_id))
-    return [log(db, item_id, "needed", person, note, snapshot(it))]
+    # the new Todo entry starts with the item's default projects/events
+    db.execute("DELETE FROM todo_tags WHERE item_id=?", (item_id,))
+    db.execute("INSERT OR IGNORE INTO todo_tags SELECT it.item_id, it.tag_id FROM item_tags it "
+               "JOIN tags t ON t.id=it.tag_id WHERE it.item_id=? AND t.kind IN ('project','event')", (item_id,))
+    return [log(db, item_id, "needed", person, note, snapshot(it, db))]
 
 
 def done_item(db, item_id, person):
     it = get_item(db, item_id)
     db.execute("UPDATE items SET status='listed', requested_at=NULL, requested_by=NULL, "
                "request_note='', due=NULL, assigned_to=NULL, priority=NULL WHERE id=?", (item_id,))
-    return [log(db, item_id, "done", person, "", snapshot(it))]
+    snap = snapshot(it, db)
+    db.execute("DELETE FROM todo_tags WHERE item_id=?", (item_id,))
+    return [log(db, item_id, "done", person, "", snap)]
 
 
 def cancel_item(db, item_id, person):
@@ -329,7 +358,9 @@ def cancel_item(db, item_id, person):
         return []
     db.execute("UPDATE items SET status='listed', requested_at=NULL, requested_by=NULL, "
                "request_note='', due=NULL, assigned_to=NULL, priority=NULL WHERE id=?", (item_id,))
-    return [log(db, item_id, "cancelled", person, "", snapshot(it))]
+    snap = snapshot(it, db)
+    db.execute("DELETE FROM todo_tags WHERE item_id=?", (item_id,))
+    return [log(db, item_id, "cancelled", person, "", snap)]
 
 
 def assign_item(db, item_id, assigned_to, person):
@@ -365,19 +396,43 @@ def toggle_organic(db, item_id):
 
 def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
               priority=None, due=None, new_tags=None, organic=False):
-    get_item(db, item_id)
+    """The item page's Save. Store/Category/name/notes/organic = the ITEM.
+    Owner/priority/projects/events = the Todo entry while it's on Todo, else the item's defaults."""
+    it = get_item(db, item_id)
+    on_todo = it["status"] == "needed"
     name = clean(name)
     if db.execute("SELECT 1 FROM items WHERE name=? AND id<>?", (name, item_id)).fetchone():
         raise UserError(f'"{name}" already exists. Pick another name.')
-    db.execute("UPDATE items SET name=?, quantity=?, notes=?, priority=?, due=?, organic=? WHERE id=?",
-               (name, clean(quantity, max_len=60, required=False),
-                clean(notes, max_len=1000, required=False), prio(priority), due_or_none(due),
-                1 if organic else 0, item_id))
-    db.execute("DELETE FROM item_tags WHERE item_id=?", (item_id,))
-    add_tags(db, item_id, tags)
-    for kind, names in (new_tags or {}).items():     # "new Costco" typed right on the item
-        add_tags(db, item_id, names, kind)
-    return assign_item(db, item_id, assigned_to, person)
+    db.execute("UPDATE items SET name=?, notes=?, organic=? WHERE id=?",
+               (name, clean(notes, max_len=1000, required=False), 1 if organic else 0, item_id))
+    if on_todo:
+        db.execute("UPDATE items SET quantity=?, priority=?, due=? WHERE id=?",
+                   (clean(quantity, max_len=60, required=False), prio(priority), due_or_none(due), item_id))
+    else:
+        db.execute("UPDATE items SET default_priority=?, default_owner=? WHERE id=?",
+                   (prio(priority), person_or_none(db, assigned_to), item_id))
+    # resolve every ticked / typed tag to (id, kind)
+    picked = []
+    for n in tags or []:
+        if clean(n, required=False):
+            picked.append(tag_id(db, n))
+    for kind, names in (new_tags or {}).items():
+        for n in names:
+            if clean(n, required=False):
+                picked.append(tag_id(db, n, kind))
+    kind_of = {r[0]: r[1] for r in db.execute("SELECT id, kind FROM tags")}
+    item_part = [t for t in picked if kind_of.get(t) not in TODO_KINDS]
+    todo_part = [t for t in picked if kind_of.get(t) in TODO_KINDS]
+    db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN "
+               "(SELECT id FROM tags WHERE kind NOT IN ('project','event'))", (item_id,))
+    for t in item_part:
+        db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, t))
+    table = "todo_tags" if on_todo else "item_tags"
+    db.execute(f"DELETE FROM {table} WHERE item_id=? AND tag_id IN "
+               "(SELECT id FROM tags WHERE kind IN ('project','event'))", (item_id,))
+    for t in todo_part:
+        db.execute(f"INSERT OR IGNORE INTO {table} VALUES(?,?)", (item_id, t))
+    return assign_item(db, item_id, assigned_to, person) if on_todo else []
 
 
 def archive_item(db, item_id, archived):
@@ -401,6 +456,10 @@ def undo(db, event_ids):
         prev = json.loads(ev["prev"])
         db.execute(f"UPDATE items SET {', '.join(k + '=?' for k in SNAP)} WHERE id=?",
                    (*[prev.get(k) for k in SNAP], ev["item_id"]))
+        if "todo_tags" in prev:
+            db.execute("DELETE FROM todo_tags WHERE item_id=?", (ev["item_id"],))
+            for tid in prev["todo_tags"]:
+                db.execute("INSERT OR IGNORE INTO todo_tags VALUES(?,?)", (ev["item_id"], tid))
         db.execute("UPDATE events SET undone=1 WHERE id=?", (eid,))
         n += 1
     if not n:
@@ -415,6 +474,29 @@ def unbuy(db, event_id, person):
         raise UserError("That purchase is gone.")
     db.execute("UPDATE events SET undone=1 WHERE id=?", (event_id,))
     return need_item(db, ev["item_id"], person)
+
+
+def bulk_todo(db, item_ids, person, owner=None, priority=None, add_tag="", remove_tag=None):
+    """Select mode on Todo: set owner / priority / add or remove a project or event — on the
+    Todo entries only (the items keep their defaults). Store/Category changes go to the item."""
+    evs = []
+    for item_id in item_ids:
+        if owner is not None:
+            evs += assign_item(db, item_id, owner, person)
+        if priority is not None:
+            db.execute("UPDATE items SET priority=? WHERE id=?", (prio(priority), item_id))
+        if remove_tag:
+            db.execute("DELETE FROM todo_tags WHERE item_id=? AND tag_id=?", (item_id, remove_tag))
+            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id=? AND tag_id IN "
+                       "(SELECT id FROM tags WHERE kind NOT IN ('project','event'))", (item_id, remove_tag))
+        if clean(add_tag, required=False):
+            tid = tag_id(db, add_tag)
+            kind = db.execute("SELECT kind FROM tags WHERE id=?", (tid,)).fetchone()[0]
+            if kind in TODO_KINDS:
+                db.execute("INSERT OR IGNORE INTO todo_tags VALUES(?,?)", (item_id, tid))
+            else:
+                add_tags(db, item_id, [add_tag])
+    return evs
 
 
 def bulk_tags(db, item_ids, remove_tag, add_tag):

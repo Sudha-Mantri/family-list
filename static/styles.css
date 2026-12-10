@@ -265,11 +265,17 @@ button.act { padding: 0; cursor: pointer; font-family: inherit; }
          font-size: 13px; font-weight: 700; color: #fff; background: var(--cc, #555); }
 
 /* ============ 10. Pick ONE tag per type: once picked, the others hide ============ */
-.pick1 { display: contents; }
-.pick1:has(input:checked:not([value=""])) .tick:not(.none):not(:has(input:checked)) { display: none; }
-.pick1:has(input:checked:not([value=""])) .tick.none span::after { content: " ✕ change"; }
-.pick1:has(input:checked:not([value=""])) .tick.none span { font-size: 0; padding: 5px 10px; }
-.pick1:has(input:checked:not([value=""])) .tick.none span::after { font-size: 13px; }
+.pick1, .pickmany { display: contents; }
+/* Store/Category picked: show only that one + a "change" button. "change" just OPENS the list —
+   the current one stays ticked (tap it again to keep it, or tap another). */
+.pick1:has(input[type=radio]:checked:not([value=""])):not(:has(.chg:checked)) .tick:not(:has(input:checked)) { display: none; }
+.pick1 .chgbtn { display: none; cursor: pointer; padding: 5px 10px; font-size: 13px; font-weight: 600; color: var(--green);
+  border: 1px dashed var(--green); border-radius: 999px; }
+.pick1:has(input[type=radio]:checked:not([value=""])) .chgbtn { display: inline-block; }
+.pick1 .chgbtn::after { content: "✎ change"; }
+.pick1:has(.chg:checked) .chgbtn::after { content: "✓ done"; }
+.todohead { margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.todohead small { font-weight: 400; color: var(--soft); font-size: 13px; }
 
 /* ============ 11. Voice button ============ */
 .mic { flex: none; padding: 0 10px; font-size: 18px; }
@@ -493,3 +499,8 @@ html.dark:root .quick .mic { border-color: #636366; }
 :root form.box:not(.search) .quick input:not([type=hidden]):not(.qtyin):not([name=quantity]):not([name=icon]),
 :root form.box.search .quick input:not([type=hidden]) { padding: 0 16px 0 44px; height: 50px; border-radius: 999px; }
 :root form.box > .quick + .hint { margin: 8px 6px 0; }
+/* priority dots: 🔴 urgent (today/late), 🟡 soon (within 3 days) — same in both themes */
+.pri.p1, html.dark .pri.p1 { background: #D93025; }
+.pri.p2, html.dark .pri.p2 { background: #E0A100; }
+.needby.soon { color: #B07D00; }
+html.dark .needby.soon { color: #FFD60A; }

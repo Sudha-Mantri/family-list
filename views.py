@@ -120,24 +120,21 @@ def days_left(it):
         return None
 
 
-SOON = 2   # days: a finish-by date this close pops the item to the top on its own
+SOON = 3   # days: due within 3 days = 🟡, due today or late = 🔴 (all by itself, from the date)
 
 
 def level(it):
-    """Where an item stands: 'late', 'soon', 1, 2, 3 (priority you set) or 0 (none)."""
+    """Effective priority of a Todo entry: 1 = 🔴 urgent, 2 = 🟡 soon, 0 = normal.
+    The more urgent of: what you set by hand, and what the finish-by date says."""
+    manual = it.get("priority") if it.get("priority") in (1, 2) else 0
     d = days_left(it) if it["status"] == "needed" else None
-    if d is not None and d < 0:
-        return "late"
-    if d is not None and d <= SOON:
-        return "soon"
-    return it.get("priority") or 0
+    auto = 1 if d is not None and d <= 0 else 2 if d is not None and d <= SOON else 0
+    return min([x for x in (manual, auto) if x] or [0])
 
 
 def urgency(it):
-    """Sort key: late, due soon, priority 1, 2, 3, then by date, then by name."""
-    lv = level(it)
-    rank = {"late": 0, "soon": 1, 1: 2, 2: 3, 3: 4}.get(lv, 5)
-    return (rank, it["due"] or "9999", it["name"].lower())
+    """Sort key: 🔴, 🟡, normal; then by date, then by name."""
+    return ({1: 0, 2: 1}.get(level(it), 2), it["due"] or "9999", it["name"].lower())
 
 
 def due_badge(it):
@@ -147,13 +144,14 @@ def due_badge(it):
     due = datetime.strptime(it["due"], "%Y-%m-%d")
     text = f"{due.day} {due:%b}" + (f" {due.year}" if due.year != datetime.now().year else "")  # e.g. 16 Dec
     # (color says how close it is: orange = within 2 days, red = late)
-    cls = "over" if d < 0 else "soon" if d <= SOON else ""
+    cls = "over" if d <= 0 else "soon" if d <= SOON else ""
     return f'<b class="needby {cls}" title="Needed by">{h(text)}</b>'
 
 
 def pri_badge(it):
-    p = it.get("priority")
-    return f' <span class="pri p{p}" title="Priority {p}">{p}</span>' if p else ""
+    p = level(it) if it["status"] == "needed" else 0
+    return (f' <span class="pri p{p}" title="{"Urgent" if p == 1 else "Soon"}">{"!" if p == 1 else "•"}</span>'
+            if p else "")
 
 
 # ---- page frame ------------------------------------------------------
@@ -399,13 +397,17 @@ def item_confirm(kind, it, back):
 
 
 def is_task(it, data):
-    """A to-do (in a Project, no Store) — not something you buy: no qty, no 🌿 organic."""
-    kinds = {data["tag"][t]["kind"] for t in it["tag_ids"] if t in data["tag"]}
-    return "project" in kinds and "shop" not in kinds
+    """A to-do, not something you buy (an Errand, or in a Project with no Store): no qty, no 🌿."""
+    tags = [data["tag"][t] for t in it["tag_ids"] if t in data["tag"]]
+    kinds = {t["kind"] for t in tags}
+    errand = any(t["kind"] == "category" and t["name"].lower() == "errands" for t in tags)
+    return errand or ("project" in kinds and "shop" not in kinds)
 
 
 def item_tools(it, back, task=False):
-    """Small row tools on the Items tab: ☆ favorite, ✎ quick rename, 🌿 organic on/off."""
+    """Small row tools on the Items tab: ☆ favorite, ✎ quick rename, 🌿 organic on/off.
+    Each comes back to THIS row (#i<id>), so the page doesn't jump to the top."""
+    back = back.split("#")[0] + f'#i{it["id"]}'
     return (f'<form class="one" method="post" action="/item/{it["id"]}/star">{hidden("back", back)}'
             f'<button class="tool star{" on" if it.get("starred") else ""}" title="Favorite" '
             f'aria-label="Favorite: {h(it["name"])}">{"★" if it.get("starred") else "☆"}</button></form>'
@@ -560,11 +562,12 @@ def groups(data, view="needed"):
     those only mean something on Todo."""
     types = [(t["key"], t["name"]) for t in tag_types(data)]
     order = ["shop", "priority", "person", "category", "event", "project"]
-    if view == "all":
-        order = [k for k in order if k not in ("priority", "person")]
+    if view == "all":   # Items = the whole catalog: only Store / Category make sense there
+        order = [k for k in order if k in ("shop", "category")]
     fixed = dict(types) | {"person": "Owner", "priority": "Priority"}
     first = [(k, fixed[k]) for k in order if k in fixed]
-    return first + [t for t in types if t[0] not in ("shop", "priority", "person", "category", "event", "project")] + [("none", "None")]
+    extra = [] if view == "all" else [t for t in types if t[0] not in ("shop", "priority", "person", "category", "event", "project")]
+    return first + extra + [("none", "None")]
 
 
 def group_items(items, group, data, tf, fav_first=False):
@@ -581,9 +584,7 @@ def group_items(items, group, data, tf, fav_first=False):
     if group == "priority":
         for it in items:
             buckets.setdefault(level(it), []).append(it)
-        order = [("late", "⏰ Late", "#c0392b"), ("soon", "⏳ Due soon", "#e67e22"),
-                 (1, "① Top priority", "#c0392b"), (2, "② High", "#e67e22"), (3, "③ Normal", "#2e86ab"),
-                 (0, "No priority", "#999")]
+        order = [(1, "🔴 Urgent", "#c0392b"), (2, "🟡 Soon", "#e0a100"), (0, "Normal", "#999")]
         return [(f"r{k}", n, c, buckets[k], None) for k, n, c in order if k in buckets]
     if group == "none":
         return [("", "", None, items, None)] if items else []
@@ -614,19 +615,41 @@ def filters(req, data, group, tf, pf, select):
 
 
 def bulk_box(req, data):
+    """Select mode. Todo/Mine: set owner / priority / add a project or event to the ticked
+    Todo entries, or ✓ Done / ✕ Not needed. Items: change the items' tags, or ＋ Add to Todo."""
+    on_todo = req.q1("v", "needed") in ("needed", "mine")
     opts = "".join(f'<option value="{t["id"]}">{h(t["name"])}</option>' for t in data["tags"])
     names = "".join(f'<option value="{h(t["name"])}">' for t in data["tags"])
-    acts = ('<div class="bulkacts"><button type="button" class="btn ghost mini" data-pickall>Select all</button>'
-            '<button class="btn mini" name="do" value="done">✓ Done</button>'
-            '<button class="btn ghost mini" name="do" value="cancel">✕ Not needed</button></div>'
-            if req.q1("v", "needed") in ("needed", "mine") else
-            '<div class="bulkacts"><button type="button" class="btn ghost mini" data-pickall>Select all</button>'
-            '<button class="btn mini" name="do" value="need">＋ Add to Todo</button></div>')
+    pick = '<button type="button" class="btn ghost mini" data-pickall>Select all</button>'
+    if on_todo:
+        people = ('<option value="">(keep)</option><option value="0">Anyone</option>'
+                  + "".join(f'<option value="{p["id"]}">{h(p["name"])}</option>' for p in data["people"]))
+        pri = ('<option value="">(keep)</option><option value="0">Normal</option>'
+               '<option value="1">🔴 Urgent</option><option value="2">🟡 Soon</option>')
+        acts = (f'<div class="bulkacts">{pick}<button class="btn mini" name="do" value="done">✓ Done</button>'
+                '<button class="btn ghost mini" name="do" value="cancel">✕ Not needed</button></div>')
+        fields = (f'<div class="two"><label>Owner <select name="owner">{people}</select></label>'
+                  f'<label>Priority <select name="priority">{pri}</select></label></div>'
+                  f'<label>Add project / event / tag <input name="add" list="taglist" placeholder="e.g. Christmas"></label>'
+                  f'<label>Remove tag <select name="remove"><option value="">(none)</option>{opts}</select></label>')
+        title = "Change the ticked Todo items"
+    else:
+        acts = (f'<div class="bulkacts">{pick}'
+                '<button class="btn mini" name="do" value="need">＋ Add to Todo</button></div>')
+        fields = (f'<label>Remove tag <select name="remove"><option value="">(none)</option>{opts}</select></label>'
+                  f'<label>Add tag <input name="add" list="taglist" placeholder="e.g. Walmart"></label>')
+        title = "Change the ticked items"
     return (f'<form id="bulk" class="box bulk" method="post" action="/bulk">{hidden("back", link(req))}'
-            f'<b>Change tags of the ticked items</b>'
-            f'<label>Remove tag <select name="remove"><option value="">(none)</option>{opts}</select></label>'
-            f'<label>Add tag <input name="add" list="taglist" placeholder="e.g. Walmart"></label>'
-            f'<datalist id="taglist">{names}</datalist><button class="btn go" name="do" value="tags">Apply</button>{acts}</form>')
+            f'{hidden("scope", "todo" if on_todo else "items")}<b>{title}</b>{fields}'
+            f'<datalist id="taglist">{names}</datalist>'
+            f'<button class="btn go" name="do" value="tags">Apply</button>{acts}</form>')
+
+
+def todo_view(it, data):
+    """A Todo entry as shown on Todo/Mine: the item's Store/Category + the ENTRY's own
+    projects/events (not the item's defaults)."""
+    keep = [t for t in it["tag_ids"] if t in data["tag"] and data["tag"][t]["kind"] not in ("project", "event")]
+    return dict(it, tag_ids=keep + [t for t in it.get("todo_tag_ids", []) if t in data["tag"]])
 
 
 def home(req, data):
@@ -642,7 +665,7 @@ def home(req, data):
 
     items = [i for i in data["items"] if not i["archived"]]
     if view != "all":
-        items = [i for i in items if i["status"] == "needed"]   # what was bought lives on the Bought tab
+        items = [todo_view(i, data) for i in items if i["status"] == "needed"]   # bought → Done tab
     if view == "mine":
         items = [i for i in items if req.me and i["assigned_to"] == req.me]
     if tf:
@@ -719,10 +742,11 @@ def search_results(req, data, q):
     extras = ([("tags: " + ", ".join(tags))] if tags else []) + ([f"for {person['name']}"] if person else [])
 
     def add_form(title, buttons, more=False):
-        opts = "".join(f'<option value="{n}"{" selected" if pri == n else ""}>{n}</option>' for n in (1, 2, 3))
+        opts = "".join(f'<option value="{n}"{" selected" if pri == n else ""}>{l}</option>'
+                       for n, l in ((1, "🔴 Urgent"), (2, "🟡 Soon")))
         fields = (f'<div class="addmore"><label>How much <input name="quantity" placeholder="optional" maxlength="50"></label>'
                   f'<label>Finish by <input type="date" name="due"></label>'
-                  f'<label>Priority <select name="priority"><option value="">none</option>{opts}</select></label></div>'
+                  f'<label>Priority <select name="priority"><option value="">normal</option>{opts}</select></label></div>'
                   if more else "")
         return (f'<form class="box" method="post" action="/add">'
                 f'{hidden("name", exact["name"] if exact else name)}{hidden("tags", ",".join(tags))}'
@@ -816,35 +840,58 @@ def item_page(req, data, it, events):
             + f'Got {plural(count, "time")} in total</div>'
             f'<div class="acts">{acts}</div>{box}</section>')
 
-    def ticks(kind):
-        """Pick ONE tag of this type (or none)."""
+    def ticks(kind, picked):
+        """Store/Category: pick ONE. 'change' only OPENS the choices — what you had stays picked
+        (tap it again to keep it). Project/Event: tick as many as you like."""
         mine = [t for t in data["tags"] if t["kind"] == kind]
-        none = not any(t["id"] in it["tag_ids"] for t in mine)
-        return (f'<div class="pick1"><label class="tick none" style="--cc:#999"><input type="radio" name="tag:{h(kind)}" value=""'
+        if kind in ("project", "event"):
+            return ('<div class="pickmany">' + "".join(
+                f'<label class="tick" style="--cc:{h(t["color"])}"><input type="checkbox" name="tag:{h(kind)}" '
+                f'value="{h(t["name"])}"{" checked" if t["id"] in picked else ""}><span>{h(t["name"])}</span></label>'
+                for t in mine) + '</div>')
+        none = not any(t["id"] in picked for t in mine)
+        return (f'<div class="pick1"><input type="checkbox" class="chg" id="chg-{h(kind)}" hidden>'
+                f'<label class="tick none" style="--cc:#999"><input type="radio" name="tag:{h(kind)}" value=""'
                 f'{" checked" if none else ""}><span>none</span></label>' + "".join(
                     f'<label class="tick" style="--cc:{h(t["color"])}"><input type="radio" name="tag:{h(kind)}" '
-                    f'value="{h(t["name"])}"{" checked" if t["id"] in it["tag_ids"] else ""}><span>{h(t["name"])}</span></label>'
-                    for t in mine) + '</div>')
-    popts = '<option value="">none</option>' + "".join(
-        f'<option value="{n}"{" selected" if it["priority"] == n else ""}>{n}{" (top)" if n == 1 else ""}</option>'
-        for n in (1, 2, 3))
+                    f'value="{h(t["name"])}"{" checked" if t["id"] in picked else ""}><span>{h(t["name"])}</span></label>'
+                    for t in mine)
+                + f'<label class="chgbtn" for="chg-{h(kind)}"></label></div>')
+    # On Todo: owner / priority / date / projects / events are THIS Todo entry's (this time only).
+    # Not on Todo: they are the item's DEFAULTS, copied onto the next Todo entry.
+    own = it["assigned_to"] if needed else it.get("default_owner")
+    pri = it["priority"] if needed else it.get("default_priority")
+    picked_todo = set(it.get("todo_tag_ids", [])) if needed else set(it["tag_ids"])
+    popts = '<option value="">normal</option>' + "".join(
+        f'<option value="{n}"{" selected" if pri == n else ""}>{l}</option>'
+        for n, l in ((1, "🔴 Urgent"), (2, "🟡 Soon")))
     people = '<option value="">Anyone</option>' + "".join(
-        f'<option value="{p["id"]}"{" selected" if p["id"] == it["assigned_to"] else ""}>{h(p["name"])}</option>'
+        f'<option value="{p["id"]}"{" selected" if p["id"] == own else ""}>{h(p["name"])}</option>'
         for p in data["people"])
-    edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3>Details</h3>'
+
+    def tag_block(t):
+        picked = picked_todo if t["key"] in ("project", "event") else set(it["tag_ids"])
+        return (f'<div class="lbl">{h(t["icon"])} {h(t["name"])}</div><div class="ticks">{ticks(t["key"], picked)}</div>'
+                f'<label>New {h(t["name"].lower())} <input name="new_{h(t["key"])}" '
+                f'placeholder="{h("e.g. " + t["example"]) if t["example"] else "type a name"}"></label>')
+    item_types = [t for t in tag_types(data) if t["key"] not in ("project", "event")]
+    todo_types = [t for t in tag_types(data) if t["key"] in ("project", "event")]
+    todo_title = ("On Todo now <small>(this time only)</small>" if needed
+                  else "When it goes on Todo <small>(defaults)</small>")
+    edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3>The item</h3>'
             f'<label>Name <input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
-            f'<div class="two"><label>How much <input name="quantity" value="{h(it["quantity"])}" placeholder="2 lbs" '
-            f'maxlength="60"></label><label>Who gets it <select name="assigned_to">{people}</select></label></div>'
             f'<label class="check"><input type="checkbox" name="organic" value="1"'
             f'{" checked" if it.get("organic") else ""}> 🌿 Organic</label>'
-            f'<div class="two"><label>Finish by <input type="date" name="due" value="{h(it["due"] or "")}"></label>'
-            f'<label>Priority <select name="priority">{popts}</select></label></div>'
             f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="the vine ones">'
             f'{h(it["notes"])}</textarea></label>'
-            + "".join(f'<div class="lbl">{h(t["icon"])} {h(t["name"])}</div><div class="ticks">{ticks(t["key"])}</div>'
-                      f'<label>New {h(t["name"].lower())} <input name="new_{h(t["key"])}" '
-                      f'placeholder="{h("e.g. " + t["example"]) if t["example"] else "type a name"}"></label>'
-                      for t in tag_types(data))
+            + "".join(tag_block(t) for t in item_types)
+            + f'<h3 class="todohead">{todo_title}</h3>'
+            f'<div class="two"><label>Who does it <select name="assigned_to">{people}</select></label>'
+            f'<label>Priority <select name="priority">{popts}</select></label></div>'
+            + (f'<div class="two"><label>How much <input name="quantity" value="{h(it["quantity"])}" placeholder="2 lbs" '
+               f'maxlength="60"></label><label>Finish by <input type="date" name="due" value="{h(it["due"] or "")}"></label></div>'
+               if needed else "")
+            + "".join(tag_block(t) for t in todo_types)
             + '<button class="btn go">Save</button></form>')
 
     labels = {"needed": "＋ Needed", "done": "✓ Got", "cancelled": "✕ Not needed", "assigned": "🙋 Assigned"}

@@ -126,6 +126,14 @@ def act(conn, req, path):
             req.form["back"] = [re.sub(r"[?&]sel=1", "", req.f1("back")) or "/"]
             return back_to(req, f"{len(ids)} items {word}", evs)
         remove = int(req.f1("remove")) if req.f1("remove").isdigit() else None
+        if req.f1("scope") == "todo":          # Todo: the entries' owner / priority / projects / events
+            owner = req.f1("owner")
+            with db.tx(conn):
+                evs = db.bulk_todo(conn, ids, me,
+                                   owner=None if owner == "" else (int(owner) if owner.isdigit() and owner != "0" else ""),
+                                   priority=None if req.f1("priority") == "" else req.f1("priority"),
+                                   add_tag=req.f1("add"), remove_tag=remove)
+            return back_to(req, f"Changed {len(ids)} Todo items", evs)
         with db.tx(conn):
             db.bulk_tags(conn, ids, remove, req.f1("add"))
         return back_to(req, f"Changed tags on {len(ids)} items")
@@ -162,7 +170,7 @@ def act(conn, req, path):
                 return back_to(req, f"{name} is yours to do", db.assign_item(conn, item_id, me, me))
             if what == "save":
                 evs = db.save_item(conn, item_id, req.f1("name"), req.f1("quantity"), req.f1("notes"),
-                                   [v[0] for k, v in req.form.items() if k.startswith("tag:") and v[0]],
+                                   [x for k, v in req.form.items() if k.startswith("tag:") for x in v if x],
                                    req.f1("assigned_to"), me,
                                    priority=req.f1("priority"), due=req.f1("due"),
                                    new_tags={k[4:]: v[0].split(",") for k, v in req.form.items()
