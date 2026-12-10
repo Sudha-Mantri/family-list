@@ -143,15 +143,32 @@
   });
 })();
 
-// 8. Todo ✕ / ✓: fill the ring, fade the row, then send it (Done tab or back to Items).
+// send a row's form without reloading the page; then the row fades out and is removed
+function sendRow(b, li, url, after) {
+  var f = b.form, body = new URLSearchParams(new FormData(f));
+  if (li) li.classList.add("leaving");
+  fetch(url, { method: "POST", body: body, credentials: "same-origin", redirect: "manual" })
+    .then(function (r) {
+      if (!(r.ok || r.type === "opaqueredirect")) throw 0;
+      setTimeout(function () {
+        if (!li) return;
+        var box = li.closest(".grp"), cnt = box && box.querySelector(".count");
+        li.remove();
+        if (cnt) { var n = (parseInt(cnt.textContent, 10) || 1) - 1; cnt.textContent = n; if (!n) box.remove(); }
+        if (after) after();
+      }, 500);
+    })
+    .catch(function () { location.reload(); });
+}
+
+// 8. Todo ✕ / ✓: mark turns color, row fades and goes — no page reload.
 document.addEventListener("click", function (e) {
   var b = e.target.closest(".quickneed button.act.done, .quickneed button.act.cancel");
-  if (!b) return;
+  if (!b || b.closest(".rowacts")) return;
   e.preventDefault();
   if (b.classList.contains("hit")) return;
   b.classList.add("hit");
-  var li = b.closest("li"); if (li) li.classList.add("leaving");
-  setTimeout(function () { b.form.requestSubmit ? b.form.requestSubmit(b) : (b.form.action = b.formAction, b.form.submit()); }, 650);
+  sendRow(b, b.closest("li"), b.getAttribute("formaction") || b.form.action, function () { todoCount(-1); });
 });
 
 // 9. Items: tap a tag on a row → just that tag type's dropdown opens under it (tap again to close).
@@ -219,15 +236,14 @@ document.addEventListener("click", function (e) {
     .then(function () { delete b.dataset.busy; });
 });
 
-// 11. Done → ↩ Back in cart: button turns green, row fades, then it goes back to Todo.
+// 11. Done → ↩ Back in cart: button turns green, row fades and goes — no page reload.
 document.addEventListener("click", function (e) {
   var b = e.target.closest(".gotrow form button");
   if (!b) return;
   e.preventDefault();
   if (b.classList.contains("hit")) return;
   b.classList.add("hit"); b.textContent = "↩ Back on Todo ✓";
-  var li = b.closest("li"); if (li) li.classList.add("leaving");
-  setTimeout(function () { b.form.requestSubmit ? b.form.requestSubmit(b) : b.form.submit(); }, 650);
+  sendRow(b, b.closest("li"), b.form.action, function () { todoCount(1); });
 });
 
 // 12. ⓘ on a row: tap → the notes show right under the name (tap again to hide).
