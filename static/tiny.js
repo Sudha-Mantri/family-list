@@ -18,7 +18,7 @@
     fetch("/version").then(function (r) { return r.text(); }).then(function (now) {
       if (now && now !== v) location.reload();
     }).catch(function () {});
-  }, 10000);
+  }, 60000);   // every 60 s (the free website has ONE worker: more often = a queue)
 
   // 2. collapsed groups
   var closed = JSON.parse(localStorage.getItem("closed") || "[]");
@@ -212,8 +212,9 @@ document.addEventListener("click", function (e) {
     if (on && nm && !fav) nm.insertAdjacentHTML("beforeend", ' <span class="fav" title="Favorite">★</span>');
     if (!on && fav) fav.remove();
   }
-  fetch(was.act, { method: "POST", body: body, credentials: "same-origin" })
-    .then(function (r) { if (!r.ok) throw 0; })
+  // redirect "manual": don't make the website build a whole page we'd throw away
+  fetch(was.act, { method: "POST", body: body, credentials: "same-origin", redirect: "manual" })
+    .then(function (r) { if (!(r.ok || r.type === "opaqueredirect")) throw 0; })
     .catch(function () { b.className = was.cls; b.innerHTML = was.html; f.action = was.act; alert("Didn't save — try again."); })
     .then(function () { delete b.dataset.busy; });
 });
