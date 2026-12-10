@@ -358,8 +358,7 @@ def handle(method, raw_path, cookie_header="", body=b"", log=print):
         return redirect_response("/")
 
     req = Req(path, parse_qs(url.query), form, cookies)
-    _lock.acquire()          # ONE open database connection, reused (opening it on the website's disk is slow)
-    conn = shared_conn()
+    conn = db.connect()      # a fresh connection per request, closed after (a kept-open one locked the database)
     try:
         if method == "GET" and path == "/version":
             return page_response(200, str(db.version(conn)), "text/plain")
@@ -382,7 +381,7 @@ def handle(method, raw_path, cookie_header="", body=b"", log=print):
         log(f"error on {method} {path}: {e!r}")
         return page_response(500, "Something went wrong. Go back and try again.", "text/plain")
     finally:
-        _lock.release()
+        conn.close()
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -108,12 +108,12 @@ def connect():
     db = sqlite3.connect(DB_PATH, timeout=15, isolation_level=None, check_same_thread=False)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA journal_mode=WAL")
-    return db
+    return db   # no WAL: on the website's network disk it made every open create + delete 2 files (slow)
 
 
 def init():
     db = connect()
+    db.execute("PRAGMA journal_mode=DELETE")   # plain mode (stored in the file); reads need no extra files
     db.executescript(SCHEMA)
     # upgrade older files in place
     if "kind" not in [r[1] for r in db.execute("PRAGMA table_info(tags)")]:
