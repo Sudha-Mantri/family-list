@@ -607,3 +607,5 @@ html:root .item .quickneed .act.cancel, html:root .item .quickneed .act.done {
 svg.mk { display: block; width: 26px; height: 26px; }
 html:root .gotrow .act.checked svg.mk { width: 22px; height: 22px; }
 html:root .item svg.mk { width: 30px; height: 30px; } html:root .gotrow .act.checked svg.mk { width: 22px; height: 22px; }
+html:root .ttabs input:checked + span { color: #fff; background: var(--green); border-color: var(--green); }
+html:root .ttabs input:checked + span { color: #fff; background: #1B5E3F; border-color: #1B5E3F; }

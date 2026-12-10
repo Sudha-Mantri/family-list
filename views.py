@@ -951,7 +951,7 @@ def item_page(req, data, it, events):
                   else "When it goes on Todo <small>(defaults)</small>")
     edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3>The item</h3>'
             f'<label>Name <input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
-            f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="the vine ones">'
+            f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="Add any extra notes (optional)">'
             f'{h(it["notes"])}</textarea></label>'
             + tagpick
             + f'<h3 class="todohead">{todo_title}</h3>'
