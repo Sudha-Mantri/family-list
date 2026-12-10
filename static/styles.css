@@ -386,7 +386,7 @@ html.dark .favbar > a { color: #FFD60A; }
 /* every other one-line box (new tag, new person, bought extra…) = same look as search, minus the magnifier */
 form.box:not(.search) .quick input { height: 46px; padding: 0 16px; font-size: 16px; border: 2px solid var(--green); border-radius: 999px; }
 form.box:not(.search) .quick .btn.go { height: 46px; padding: 0 18px; border-radius: 999px; font-weight: 700; }
-html.dark form.box:not(.search) .quick input { border-color: #636366; background: var(--card); color: var(--ink); }
+html.dark form.box:not(.search) .quick input { border-color: #636366; color: var(--ink); }
 /* sun / moon: just the icon, no circle behind it */
 .theme, html.dark .theme { background: transparent; border: 0; }
 .theme svg { width: 22px; height: 22px; }
@@ -516,3 +516,6 @@ html.dark .favbar .favshow { color: #FFD60A; border-color: #FFD60A; background: 
 :root .item .quickneed .act.done.hit { color: #fff; background: var(--green); border-color: var(--green); }
 :root .item .quickneed .act.cancel.hit { color: var(--list-row); background: var(--list-soft); border-color: var(--list-soft); }
 .item.leaving { opacity: .35; transition: opacity .5s .2s; }
+
+/* icons inside input pills: one icon, never tiled */
+html:root .quick input:not([type=hidden]) { background-repeat: no-repeat; background-position: 15px center; background-size: 20px; }
