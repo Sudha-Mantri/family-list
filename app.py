@@ -170,7 +170,7 @@ def act(conn, req, path):
                 return back_to(req, f"{name} is yours to do", db.assign_item(conn, item_id, me, me))
             if what == "save":
                 evs = db.save_item(conn, item_id, req.f1("name"), req.f1("quantity"), req.f1("notes"),
-                                   [x for k, v in req.form.items() if k.startswith("tag:") for x in v if x],
+                                   [x for k, v in req.form.items() if k.startswith("tag:") for x in v if x and x != "__new"],
                                    req.f1("assigned_to"), me,
                                    priority=req.f1("priority"), due=req.f1("due"),
                                    new_tags={k[4:]: v[0].split(",") for k, v in req.form.items()

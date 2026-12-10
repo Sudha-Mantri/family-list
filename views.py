@@ -858,14 +858,11 @@ def item_page(req, data, it, events):
                 f'<label class="tick" style="--cc:{h(t["color"])}"><input type="checkbox" name="tag:{h(kind)}" '
                 f'value="{h(t["name"])}"{" checked" if t["id"] in picked else ""}><span>{h(t["name"])}</span></label>'
                 for t in mine) + '</div>')
-        none = not any(t["id"] in picked for t in mine)
-        return (f'<div class="pick1"><input type="checkbox" class="chg" id="chg-{h(kind)}" hidden>'
-                f'<label class="tick none" style="--cc:#999"><input type="radio" name="tag:{h(kind)}" value=""'
-                f'{" checked" if none else ""}><span>none</span></label>' + "".join(
-                    f'<label class="tick" style="--cc:{h(t["color"])}"><input type="radio" name="tag:{h(kind)}" '
-                    f'value="{h(t["name"])}"{" checked" if t["id"] in picked else ""}><span>{h(t["name"])}</span></label>'
-                    for t in mine)
-                + f'<label class="chgbtn" for="chg-{h(kind)}"></label></div>')
+        # Store/Category: a plain dropdown that opens on the current choice.
+        return (f'<select class="pickone" name="tag:{h(kind)}" aria-label="{h(kind)}">'
+                f'<option value="">— none —</option>' + "".join(
+                    f'<option value="{h(t["name"])}"{" selected" if t["id"] in picked else ""}>{h(t["name"])}</option>'
+                    for t in mine) + '</select>')
     # On Todo: owner / priority / date / projects / events are THIS Todo entry's (this time only).
     # Not on Todo: they are the item's DEFAULTS, copied onto the next Todo entry.
     own = it["assigned_to"] if needed else it.get("default_owner")

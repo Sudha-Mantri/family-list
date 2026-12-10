@@ -519,3 +519,17 @@ html.dark .favbar .favshow { color: #FFD60A; border-color: #FFD60A; background: 
 
 /* icons inside input pills: one icon, never tiled */
 html:root .quick input:not([type=hidden]) { background-repeat: no-repeat; background-position: 15px center; background-size: 20px; }
+/* Store / Category on the item page: one dropdown, full width */
+.ticks:has(> select.pickone) { display: block; }
+select.pickone { width: 100%; }
+/* item page: compact form */
+.edit.slim .namerow { display: flex; align-items: flex-end; gap: 10px; }
+.edit.slim .namerow > label:first-child { flex: 1; }
+.edit.slim .namerow .check { flex: none; font-size: 22px; padding-bottom: 10px; }
+.edit.slim .pickcell select { width: 100%; }
+.edit.slim .pickcell .newtag { display: none; margin-top: 6px; }
+.edit.slim .pickcell:has(option[value="__new"]:checked) .newtag { display: block; }
+.edit.slim .ticks + .newtag { margin-top: 6px; max-width: 260px; }
+.edit.slim .todomore { margin-top: 10px; border-top: 1px solid var(--list-line); padding-top: 10px; }
+.edit.slim .todomore > summary { cursor: pointer; font-weight: 700; font-size: 17px; padding: 6px 0; color: var(--list-text); }
+.edit.slim .todomore > summary small { font-weight: 400; color: var(--list-soft); }
