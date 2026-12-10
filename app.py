@@ -117,6 +117,14 @@ def act(conn, req, path):
         ids = [int(x) for x in req.form.get("item", []) if x.isdigit()]
         if not ids:
             return back_to(req, err="Tick some items first.")
+        do = req.f1("do")
+        if do in ("done", "cancel", "need"):      # Select mode: ✓ Done / ✕ Not needed / ＋ Add to Todo
+            fn = {"done": db.done_item, "cancel": db.cancel_item, "need": db.need_item}[do]
+            with db.tx(conn):
+                evs = [e for i in ids for e in fn(conn, i, me)]
+            word = {"done": "done ✓", "cancel": "not needed", "need": "added to Todo"}[do]
+            req.form["back"] = [re.sub(r"[?&]sel=1", "", req.f1("back")) or "/"]
+            return back_to(req, f"{len(ids)} items {word}", evs)
         remove = int(req.f1("remove")) if req.f1("remove").isdigit() else None
         with db.tx(conn):
             db.bulk_tags(conn, ids, remove, req.f1("add"))
@@ -151,7 +159,7 @@ def act(conn, req, path):
             if what == "grab":
                 if not me:
                     return back_to(req, err="Pick who you are first (Family tab).")
-                return back_to(req, f"{name} is yours to get", db.assign_item(conn, item_id, me, me))
+                return back_to(req, f"{name} is yours to do", db.assign_item(conn, item_id, me, me))
             if what == "save":
                 evs = db.save_item(conn, item_id, req.f1("name"), req.f1("quantity"), req.f1("notes"),
                                    [v[0] for k, v in req.form.items() if k.startswith("tag:") and v[0]],

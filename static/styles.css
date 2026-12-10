@@ -345,18 +345,18 @@ html:not(.dark) .ev.on { color: #fff; background: var(--green); }
 /* logo circle: deep green in both themes (brand) */
 .logo, html.dark .logo { background: #06241A; }
 /* search bar: the star of the page — bold green outline, magnifier, pill shape */
-.hero + form.box { padding: 10px; border: 0; background: transparent; box-shadow: none; }
-.hero + form.box .quick input { height: 50px; padding: 0 16px 0 44px; font-size: 17px; font-weight: 500;
+form.box.search { padding: 10px; border: 0; background: transparent; box-shadow: none; }
+form.box.search .quick input { height: 50px; padding: 0 16px 0 44px; font-size: 17px; font-weight: 500;
   border: 2px solid var(--green); border-radius: 999px; background: #fff
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5E3F' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E")
   no-repeat 15px center / 20px; box-shadow: 0 4px 14px rgba(27, 94, 63, .18); }
-.hero + form.box .quick input:focus { box-shadow: 0 0 0 4px rgba(27, 94, 63, .2), 0 4px 14px rgba(27, 94, 63, .18); outline: none; }
-.hero + form.box .quick .btn.go { height: 50px; padding: 0 20px; border-radius: 999px; font-size: 16px; font-weight: 700; }
-html.dark .hero + form.box .quick input { color: var(--ink); border-color: #636366; box-shadow: none;
+form.box.search .quick input:focus { box-shadow: 0 0 0 4px rgba(27, 94, 63, .2), 0 4px 14px rgba(27, 94, 63, .18); outline: none; }
+form.box.search .quick .btn.go { height: 50px; padding: 0 20px; border-radius: 999px; font-size: 16px; font-weight: 700; }
+html.dark form.box.search .quick input { color: var(--ink); border-color: #636366; box-shadow: none;
   background-color: var(--card);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ECECEE' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E"); }
-.hero + form.box .quick .mic { width: 50px; height: 50px; padding: 0; border: 2px solid var(--green); border-radius: 50%; background: #fff; }
-html.dark .hero + form.box .quick .mic { background: var(--card); border-color: #636366; }
+form.box.search .quick .mic { width: 50px; height: 50px; padding: 0; border: 2px solid var(--green); border-radius: 50%; background: #fff; }
+html.dark form.box.search .quick .mic { background: var(--card); border-color: #636366; }
 /* ★ favorites bar on Items: one tap adds all the routine stuff to Todo */
 .favbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0;
   padding: 10px 12px; border: 1px solid #F0D27A; border-radius: var(--rbox); background: #FFF8E1; font-size: 14px; }
@@ -365,3 +365,40 @@ html.dark .hero + form.box .quick .mic { background: var(--card); border-color: 
 .favdone { font-weight: 700; color: var(--leaf); }
 html.dark .favbar { background: var(--card); border-color: var(--line); }
 html.dark .favbar > a { color: #FFD60A; }
+/* Select mode: big actions first */
+.bulkacts { order: -1; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }  /* shown first; Apply stays the Enter-key button */
+/* item rows: all the same background, one clean divider line between them */
+.items > .item { border-bottom: 1px solid #CDD5D1; }
+.items > .item:last-child { border-bottom: 0; }
+html.dark .items > .item { border-bottom-color: #48484A; }
+html.dark .item .tool { color: #C7C7CC; border-color: #636366; background: #2C2C2E; }
+/* row tools all look alike: the 🌿 is not greyed out (it turns green when on) */
+.item .tool.leaf { filter: none; opacity: 1; }
+.item .tool.leaf:not(.on) { filter: grayscale(1); }
+/* logo: no dark disc — the three circles sit right on the green header */
+.logo, html.dark .logo { background: transparent; }
+.logo svg { width: 38px; height: 38px; }
+/* more room between the app name and the subtitle */
+.hero .sub { margin-top: 10px; letter-spacing: 1.5px; }
+/* every other one-line box (new tag, new person, bought extra…) = same look as search, minus the magnifier */
+form.box:not(.search) .quick input { height: 46px; padding: 0 16px; font-size: 16px; border: 2px solid var(--green); border-radius: 999px; }
+form.box:not(.search) .quick .btn.go { height: 46px; padding: 0 18px; border-radius: 999px; font-weight: 700; }
+html.dark form.box:not(.search) .quick input { border-color: #636366; background: var(--card); color: var(--ink); }
+/* sun / moon: just the icon, no circle behind it */
+.theme, html.dark .theme { background: transparent; border: 0; }
+.theme svg { width: 22px; height: 22px; }
+/* light mode = mirror of the dark layering: group header tinted, rows white, crisper text + tools */
+html:not(.dark) .grp summary { background: #EEF4F1; }
+html:not(.dark) .item .meta, html:not(.dark) .item small, html:not(.dark) .item .qty { color: #3F4A44; }
+html:not(.dark) .item .name { color: #0B120E; }
+html:not(.dark) .item .tool { color: #2B3530; border-color: #AEB9B3; }
+html:not(.dark) .item input { border-color: #AEB9B3; }
+html:not(.dark) .item input::placeholder { color: #6B7770; }
+/* stronger: header clearly tinted, tools + qty near-black */
+html:not(.dark) .grp summary { background: #E2EEE7; }
+html:not(.dark) .item .tool { color: #111; border-color: #7F8A84; }
+html:not(.dark) .item .tool.leaf:not(.on) { filter: grayscale(1) brightness(.45); }
+html:not(.dark) .item input { border-color: #7F8A84; color: #111; }
+html:not(.dark) .item input::placeholder { color: #2B3530; }
+html:not(.dark) .item .meta, html:not(.dark) .item small { color: #26302B; }
+html:not(.dark) .item .tool.star.on { color: #E0A100; border-color: #E0A100; background: #FFF6D6; }

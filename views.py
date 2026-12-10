@@ -165,14 +165,14 @@ def asset_v(name="styles.css"):
         return 0
 
 
-def frame(title, body, right="", sub="Todos · items · team", version=0, tabbar="", dark=False):
+def frame(title, body, right="", sub="", version=0, tabbar="", dark=False):
     """The whole HTML document. Every page goes through here."""
     return f"""<!DOCTYPE html>
 <html lang="en"{' class="dark"' if dark else ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>{h(title)} · Huddle</title>
+<title>{h(title)} · Roly-Poly</title>
 <link rel="stylesheet" href="/static/styles.css?v={asset_v()}">
 <link rel="stylesheet" href="/static/dark.css?v={asset_v("dark.css")}">
 <link rel="manifest" href="/static/manifest.webmanifest">
@@ -185,8 +185,8 @@ def frame(title, body, right="", sub="Todos · items · team", version=0, tabbar
 <div class="app">
 <main>
   <header class="hero">
-    <a class="logo" href="/" aria-label="Huddle home"><svg viewBox="0 0 32 32" width="30" height="30"><g style="mix-blend-mode:screen"><circle cx="16" cy="11" r="7.5" fill="#FFD60A"/><circle cx="11" cy="19.5" r="7.5" fill="#FF6B6B"/><circle cx="21" cy="19.5" r="7.5" fill="#4CD7F0"/></g></svg></a>
-    <div><h1>Huddle</h1><div class="sub">{h(sub)}</div></div>
+    <a class="logo" href="/" aria-label="Roly-Poly home"><svg viewBox="0 0 32 32" width="38" height="38"><g><circle cx="16" cy="11" r="7.5" fill="#FFD000"/><circle cx="11" cy="19.5" r="7.5" fill="#FF5A1F"/><circle cx="21" cy="19.5" r="7.5" fill="#6FE0FF"/></g></svg></a>
+    <div><h1>Roly-Poly</h1>{f'<div class="sub">{h(sub)}</div>' if sub else ""}</div>
     {right}
   </header>
   {body}
@@ -252,7 +252,7 @@ def tabbar(req, data, tab):
         + "</div></nav>")
 
 
-def page(req, data, title, body, tab=None, sub="Todos · items · team"):
+def page(req, data, title, body, tab=None, sub=""):
     """A signed-in page: header with who-you-are, message banner, tab bar."""
     me = data["person"].get(req.me)
     right = (f'<a class="me" href="/people" style="--cc:{h(me["color"])}">{h(me["name"])}</a>' if me
@@ -300,13 +300,13 @@ def confirm(action, back, title, yes, fields="", danger=False, small=""):
 
 
 def quick_box(action, name, placeholder, button, method="post", back=None, value="", input_type="text", hint="",
-              fields="", before="", after="", suggest=(), maxlength=200):
+              fields="", before="", after="", suggest=(), maxlength=200, cls=""):
     """THE input box: one main input + one button. Used for search, new tag, new tag type, new person,
     'bought something extra', password. `fields` = hidden inputs, `before`/`after` = small_input()s,
     `suggest` = names offered while typing."""
     lid = f"s-{h(name)}-{abs(hash(action)) % 9999}" if suggest else ""
     opts = "".join(f'<option value="{h(x)}">' for x in suggest)
-    return (f'<form class="box" method="{method}" action="{h(action)}">'
+    return (f'<form class="box{" " + cls if cls else ""}" method="{method}" action="{h(action)}">'
             f'{f"<p class=hint>{hint}</p>" if hint else ""}{hidden("back", back) if back else ""}{fields}'
             f'<div class="quick">{before}<input type="{input_type}" name="{h(name)}" value="{h(value)}" '
             f'placeholder="{h(placeholder)}" aria-label="{h(placeholder)}" autocomplete="off" maxlength="{maxlength}"'
@@ -524,7 +524,7 @@ def parse_quick(text, data):
 
 
 def search_box(q=""):
-    return quick_box("/", "q", "Search or add… milk, laundry", "Go", method="get", value=q)
+    return quick_box("/", "q", "Search or add… milk, laundry", "Go", method="get", value=q, cls="search")
 
 
 # ---- home: Needed / Mine / Everything ---------------------------------
@@ -534,14 +534,17 @@ def tag_types(data):
     return [t for t in data["types"] if not t["special"]]
 
 
-def groups(data):
+def groups(data, view="needed"):
     """Group-by choices, in this order: Store, Priority, Owner, Category, Event, Project,
-    then any other tag type you add, then None."""
+    then any other tag type you add, then None. Items (the catalog) has no Owner/Priority:
+    those only mean something on Todo."""
     types = [(t["key"], t["name"]) for t in tag_types(data)]
     order = ["shop", "priority", "person", "category", "event", "project"]
+    if view == "all":
+        order = [k for k in order if k not in ("priority", "person")]
     fixed = dict(types) | {"person": "Owner", "priority": "Priority"}
     first = [(k, fixed[k]) for k in order if k in fixed]
-    return first + [t for t in types if t[0] not in order] + [("none", "None")]
+    return first + [t for t in types if t[0] not in ("shop", "priority", "person", "category", "event", "project")] + [("none", "None")]
 
 
 def group_items(items, group, data, tf, fav_first=False):
@@ -577,7 +580,7 @@ def group_items(items, group, data, tf, fav_first=False):
 
 def filters(req, data, group, tf, pf, select):
     seg = "".join(f'<a class="{"on" if group == g else ""}" href="{h(link(req, g=g))}">{label}</a>'
-                  for g, label in groups(data))
+                  for g, label in groups(data, req.q1("v", "needed")))
     picked = [data["tag"][t]["name"] for t in tf if t in data["tag"]] + \
         [pname(data, p, "Anyone") for p in pf]
     tools = (btn_link(link(req, t=None, p=None), "✕ Only: " + h(", ".join(picked)), "clear") if picked else "") + \
@@ -593,11 +596,17 @@ def filters(req, data, group, tf, pf, select):
 def bulk_box(req, data):
     opts = "".join(f'<option value="{t["id"]}">{h(t["name"])}</option>' for t in data["tags"])
     names = "".join(f'<option value="{h(t["name"])}">' for t in data["tags"])
+    acts = ('<div class="bulkacts"><button type="button" class="btn ghost mini" data-pickall>Select all</button>'
+            '<button class="btn mini" name="do" value="done">✓ Done</button>'
+            '<button class="btn ghost mini" name="do" value="cancel">✕ Not needed</button></div>'
+            if req.q1("v", "needed") in ("needed", "mine") else
+            '<div class="bulkacts"><button type="button" class="btn ghost mini" data-pickall>Select all</button>'
+            '<button class="btn mini" name="do" value="need">＋ Add to Todo</button></div>')
     return (f'<form id="bulk" class="box bulk" method="post" action="/bulk">{hidden("back", link(req))}'
             f'<b>Change tags of the ticked items</b>'
             f'<label>Remove tag <select name="remove"><option value="">(none)</option>{opts}</select></label>'
             f'<label>Add tag <input name="add" list="taglist" placeholder="e.g. Walmart"></label>'
-            f'<datalist id="taglist">{names}</datalist><button class="btn go">Apply</button></form>')
+            f'<datalist id="taglist">{names}</datalist><button class="btn go" name="do" value="tags">Apply</button>{acts}</form>')
 
 
 def home(req, data):
@@ -605,7 +614,7 @@ def home(req, data):
     if q:
         return page(req, data, "Search", search_box(q) + search_results(req, data, q))
     view = req.q1("v", "needed") if req.q1("v") in ("needed", "mine", "all") else "needed"
-    group = req.q1("g") if req.q1("g") in dict(groups(data)) else "category"
+    group = req.q1("g") if req.q1("g") in dict(groups(data, view)) else "category"
     tf = {int(x) for x in req.query.get("t", []) if x.isdigit()}
     pf = {int(x) for x in req.query.get("p", []) if x.isdigit()}
     select = req.q1("sel") == "1"
@@ -769,7 +778,7 @@ def item_page(req, data, it, events):
 
     if needed:
         acts = (btn_link(ask_link(me_url, "done", it["id"]), "✓ Got it…", "btn go")
-                + button_form(act + "grab", me_url, "🙋 I’ll get it")
+                + button_form(act + "grab", me_url, "🙋 I’ll do it")
                 + button_form(act + "cancel", me_url, "Not needed anymore"))
     else:
         acts = btn_link(ask_link(me_url, "need", it["id"]), "＋ Need it…", "btn go")

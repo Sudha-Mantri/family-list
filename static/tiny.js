@@ -97,4 +97,13 @@
   // 3. message fades
   var note = document.querySelector("[data-fade]");
   if (note) setTimeout(function () { note.classList.add("gone"); setTimeout(function () { note.remove(); }, 700); }, 10000);
+
+  // 5. Select mode: "Select all" ticks every item on the page
+  document.querySelectorAll("[data-pickall]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var picks = document.querySelectorAll("input.pick"), all = Array.prototype.every.call(picks, function (c) { return c.checked; });
+      picks.forEach(function (c) { c.checked = !all; });
+      b.textContent = all ? "Select all" : "Select none";
+    });
+  });
 })();
