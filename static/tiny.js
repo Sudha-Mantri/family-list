@@ -68,29 +68,32 @@
     });
   }
 
-  // 5. voice: a 🎤 button next to the top box (only where the browser supports speech)
+  // 5. voice: a 🎤 next to EVERY box (search, add tag, add person…), where the browser supports speech
   var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  var qbox = document.querySelector('main form input[name="q"]');
-  if (Speech && qbox) {
+  if (Speech) document.querySelectorAll("main form .quick").forEach(function (q) {
+    var box = q.querySelector("input:not([type=hidden]):not(.qtyin)");
+    if (!box) return;
     var mic = document.createElement("button");
     mic.type = "button";
     mic.className = "btn ghost mic";
     mic.textContent = "🎤";
     mic.setAttribute("aria-label", "Say it");
-    qbox.insertAdjacentElement("afterend", mic);
+    var go = q.querySelector(".btn.go");          // always the same order: box · qty · 🎤 · Add
+    if (go) q.insertBefore(mic, go); else q.appendChild(mic);
     mic.addEventListener("click", function () {
       var rec = new Speech();
       rec.lang = navigator.language || "en-US";
       rec.interimResults = false;
       mic.classList.add("on");
       rec.onresult = function (e) {
-        qbox.value = e.results[0][0].transcript.replace(/[.!?]$/, "");
-        qbox.form.submit();                       // shows "Add & need it" / the matching items
+        box.value = e.results[0][0].transcript.replace(/[.!?]$/, "");
+        if (box.hasAttribute("data-tagfind")) box.dispatchEvent(new Event("input"));
+        else box.form.submit();
       };
       rec.onend = function () { mic.classList.remove("on"); };
       rec.start();
     });
-  }
+  });
 
   // 6. ✎ quick rename: ask for the new name, then send the form
   document.addEventListener("click", function (e) {

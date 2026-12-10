@@ -300,18 +300,20 @@ def confirm(action, back, title, yes, fields="", danger=False, small=""):
 
 
 def quick_box(action, name, placeholder, button, method="post", back=None, value="", input_type="text", hint="",
-              fields="", before="", after="", suggest=(), maxlength=200, cls=""):
+              fields="", before="", after="", suggest=(), maxlength=200, cls="", attrs=""):
     """THE input box: one main input + one button. Used for search, new tag, new tag type, new person,
     'bought something extra', password. `fields` = hidden inputs, `before`/`after` = small_input()s,
     `suggest` = names offered while typing."""
     lid = f"s-{h(name)}-{abs(hash(action)) % 9999}" if suggest else ""
     opts = "".join(f'<option value="{h(x)}">' for x in suggest)
+    btn = f'<button class="btn go">{button}</button>' if button else ""   # search boxes: none (results as you type)
     return (f'<form class="box{" " + cls if cls else ""}" method="{method}" action="{h(action)}">'
-            f'{f"<p class=hint>{hint}</p>" if hint else ""}{hidden("back", back) if back else ""}{fields}'
+            f'{hidden("back", back) if back else ""}{fields}'
             f'<div class="quick">{before}<input type="{input_type}" name="{h(name)}" value="{h(value)}" '
-            f'placeholder="{h(placeholder)}" aria-label="{h(placeholder)}" autocomplete="off" maxlength="{maxlength}"'
+            f'placeholder="{h(placeholder)}" aria-label="{h(placeholder)}" autocomplete="off" maxlength="{maxlength}"{attrs}'
             f'{f" list={lid}" if lid else ""}>{after}'
-            f'<button class="btn go">{button}</button></div>'
+            f'{btn}</div>'
+            f'{f"<p class=hint>{hint}</p>" if hint else ""}'      # the help line sits UNDER the box
             f'{f"<datalist id={lid}>{opts}</datalist>" if lid else ""}</form>')
 
 
@@ -533,7 +535,7 @@ def parse_quick(text, data):
 
 
 def search_box(q=""):
-    return quick_box("/", "q", "Search or add… milk, laundry", "Go", method="get", value=q, cls="search")
+    return quick_box("/", "q", "Search or add… milk, laundry", "", method="get", value=q, cls="search")
 
 
 # ---- home: Needed / Mine / Everything ---------------------------------
@@ -758,8 +760,8 @@ def shop(req, data, tid, got_today):
 def bought_page(req, data, log):
     """What was bought, by day. A box at the top for extras that were never on the list."""
     back = "/bought"
-    extra = quick_box("/add", "name", "e.g. ice cream", "✓", back=back, fields=hidden("do", "bought"),
-                      hint="Bought something that wasn’t on the list? Type it and tap ✓.",
+    extra = quick_box("/add", "name", "e.g. ice cream", "Add", back=back, fields=hidden("do", "bought"),
+                      hint="Bought something that wasn’t on the list? Type it and tap Add.",
                       after=small_input("quantity", "qty", "How much"), suggest=[i["name"] for i in data["items"]])
     days, out = {}, []
     for e in log:
@@ -880,14 +882,13 @@ def tags_page(req, data):
         return "".join(out)
 
     def new(kind, ph):
-        return quick_box("/tags/new", "name", ph, "＋", back=back, fields=hidden("kind", kind), maxlength=60)
+        return quick_box("/tags/new", "name", ph, "Add", back=back, fields=hidden("kind", kind), maxlength=60)
     deltype = req.q1("deltype")
-    body = ['<form class="box search tagfind" onsubmit="return false"><div class="quick"><input type="search" data-tagfind '
-            'placeholder="Find a tag or tag type… Costco, Event" aria-label="Find a tag or tag type" '
-            'autocomplete="off"></div></form>'
-            '<details class="box grp ttype" data-k="tagtype:new"><summary><span class="gname">＋ Tag type</span>'
+    body = [quick_box("/tags", "find", "Find a tag or tag type… Costco, Event", "", method="get",
+                      cls="search tagfind", attrs=" data-tagfind")
+            + '<details class="box grp ttype ttnew" data-k="tagtype:new"><summary><span class="gname">＋ Add a tag type</span>'
             '</summary><div class="ttbody">'
-            + quick_box("/tagtypes/new", "name", "New tag type, e.g. Place", "＋", back=back, maxlength=30,
+            + quick_box("/tagtypes/new", "name", "New tag type, e.g. Place", "Add", back=back, maxlength=30,
                         hint="For example Place (Home, Office, Car) or Event (Diwali, Birthday).",
                         before=small_input("icon", "📍", "Icon", 4))
             + '</div></details>']
