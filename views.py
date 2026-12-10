@@ -407,7 +407,10 @@ def is_task(it, data):
 def item_tools(it, back, task=False):
     """Small row tools on the Items tab: ☆ favorite, ✎ quick rename, 🌿 organic on/off.
     Each comes back to THIS row (#i<id>), so the page doesn't jump to the top."""
-    back = back.split("#")[0] + f'#i{it["id"]}'
+    base = back.split("#")[0]
+    if "stay=1" not in base:   # after ☆ the list keeps its order (★ move to the top on the next visit)
+        base += ("&" if "?" in base else "?") + "stay=1"
+    back = base + f'#i{it["id"]}'
     return (f'<form class="one" method="post" action="/item/{it["id"]}/star">{hidden("back", back)}'
             f'<button class="tool star{" on" if it.get("starred") else ""}" title="Favorite" '
             f'aria-label="Favorite: {h(it["name"])}">{"★" if it.get("starred") else "☆"}</button></form>'
@@ -563,8 +566,8 @@ def groups(data, view="needed"):
     types = [(t["key"], t["name"]) for t in tag_types(data)]
     order = ["shop", "priority", "person", "category", "event", "project"]
     if view == "all":   # Items = the whole catalog: only Store / Category make sense there
-        order = [k for k in order if k in ("shop", "category")]
-    fixed = dict(types) | {"person": "Owner", "priority": "Priority"}
+        order = [k for k in order if k in ("shop", "category")] + ["fav"]
+    fixed = dict(types) | {"person": "Owner", "priority": "Priority", "fav": "★ Favorites"}
     first = [(k, fixed[k]) for k in order if k in fixed]
     extra = [] if view == "all" else [t for t in types if t[0] not in ("shop", "priority", "person", "category", "event", "project")]
     return first + extra + [("none", "None")]
@@ -581,6 +584,11 @@ def group_items(items, group, data, tf, fav_first=False):
             buckets.setdefault(it["assigned_to"] or 0, []).append(it)
         order = [(p["id"], p["name"], p["color"]) for p in data["people"]] + [(0, "Anyone", "#999")]
         return [(f"p{k}", n, c, buckets[k], None) for k, n, c in order if k in buckets]
+    if group == "fav":    # Items: ★ favorites first, then the rest (only when you pick this)
+        for it in items:
+            buckets.setdefault(1 if it.get("starred") else 0, []).append(it)
+        order = [(1, "★ Favorites", "#E0A100"), (0, "Everything else", "#999")]
+        return [(f"f{k}", n, c, buckets[k], None) for k, n, c in order if k in buckets]
     if group == "priority":
         for it in items:
             buckets.setdefault(level(it), []).append(it)
@@ -683,7 +691,7 @@ def home(req, data):
         body.append(bulk_box(req, data))
     if view == "all":
         body.append(fav_bar(data, back))
-    for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=view == "all"):
+    for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=False):
         extra = f'<span class="count">{len(its)}</span>'
         if shop_tid and view != "all":
             extra += btn_link(f"/shop/{shop_tid}", "🛒", "gshop")
@@ -717,7 +725,8 @@ def fav_bar(data, back):
     left = sum(1 for i in favs if i["status"] != "needed")
     btn = (button_form("/favs/need", back, f"＋ Add all {left} to Todo", "btn")
            if left else '<span class="favdone">All on Todo ✓</span>')
-    return (f'<div class="favbar"><a href="/?q=fav">★ {plural(len(favs), "favorite")}</a>{btn}</div>')
+    show = btn_link("/?v=all&g=fav", f"★ Show {plural(len(favs), 'favorite')}", "btn ghost favshow")
+    return f'<div class="favbar">{show}{btn}</div>'
 
 
 FAV_WORDS = {"fav", "favs", "fave", "faves", "favorite", "favorites", "★", "☆", "star"}

@@ -504,3 +504,5 @@ html.dark:root .quick .mic { border-color: #636366; }
 .pri.p2, html.dark .pri.p2 { background: #E0A100; }
 .needby.soon { color: #B07D00; }
 html.dark .needby.soon { color: #FFD60A; }
+.favbar .favshow { color: #8A6400; border-color: #E0A100; background: #fff; white-space: nowrap; }
+html.dark .favbar .favshow { color: #FFD60A; border-color: #FFD60A; background: transparent; }
