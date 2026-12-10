@@ -447,7 +447,8 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
                    (h(it["quantity"]) if it["quantity"] else "", "(hidden)" if it["archived"] else "") if x)
     if select:
         lead, act = (f'<input type="checkbox" class="pick" name="item" value="{it["id"]}" form="bulk" '
-                     f'aria-label="Select {h(it["name"])}">'), ""
+                     f'data-tags="{h("|".join(data["tag"][t]["kind"] + ":" + data["tag"][t]["name"] for t in it["tag_ids"] if t in data["tag"] and data["tag"][t]["kind"] in TODO_KINDS))}" '
+                     f'data-star="{1 if it.get("starred") else 0}" aria-label="Select {h(it["name"])}">'), ""
     elif not needed:
         # One tap: type how much (optional), tap ＋. Undo shows afterwards.
         lead = ""
@@ -637,7 +638,7 @@ def filters(req, data, group, tf, pf, select):
     picked = [data["tag"][t]["name"] for t in tf if t in data["tag"]] + \
         [pname(data, p, "Anyone") for p in pf]
     tools = (btn_link(link(req, t=None, p=None), "✕ Only: " + h(", ".join(picked)), "clear") if picked else "") + \
-        selbox(req, select)
+        ("" if select else selbox(req, False))
     shop = ""
     if len(tf) == 1:
         tid = next(iter(tf))
@@ -647,35 +648,27 @@ def filters(req, data, group, tf, pf, select):
 
 
 def bulk_box(req, data):
-    """Select mode. Todo/Mine: set owner / priority / add a project or event to the ticked
-    Todo entries, or ✓ Done / ✕ Not needed. Items: change the items' tags, or ＋ Add to Todo."""
+    """Select mode — ONE panel. Todo / Mine: just act on the ticked entries (✓ Done, ✕ Not needed, ☆ Favorite).
+    Items: ＋ Add to Todo, ☆ Favorite, Hide — and change the ticked items with THE tag picker (same as the
+    item page) + Who · Qty · Priority · permanent note. Anything left on (keep) stays as it is."""
     on_todo = req.q1("v", "needed") in ("needed", "mine")
-    opts = "".join(f'<option value="{t["id"]}">{h(t["name"])}</option>' for t in data["tags"])
-    names = "".join(f'<option value="{h(t["name"])}">' for t in data["tags"])
-    pick = '<button type="button" class="btn ghost mini" data-pickall>Select all</button>'
-    if on_todo:
-        people = ('<option value="">(keep)</option><option value="0">Anyone</option>'
-                  + "".join(f'<option value="{p["id"]}">{h(p["name"])}</option>' for p in data["people"]))
-        pri = ('<option value="">(keep)</option><option value="0">Normal</option>'
-               '<option value="1">🔴 Urgent</option><option value="2">🟡 Soon</option>')
-        acts = (f'<div class="bulkacts">{pick}<button class="btn mini" name="do" value="done">✓ Done</button>'
-                '<button class="btn ghost mini" name="do" value="cancel">✕ Not needed</button></div>')
-        fields = (f'<div class="two"><label>Owner <select name="owner">{people}</select></label>'
-                  f'<label>Priority <select name="priority">{pri}</select></label></div>'
-                  f'<label>Add project / event / tag <input name="add" list="taglist" placeholder="e.g. Christmas"></label>'
-                  f'<label>Remove tag <select name="remove"><option value="">(none)</option>{opts}</select></label>')
-        title = "Change the ticked Todo items"
-    else:
-        acts = (f'<div class="bulkacts">{pick}'
-                '<button class="btn mini" name="do" value="need">＋ Add to Todo</button></div>')
-        fields = (f'<label>Remove tag <select name="remove"><option value="">(none)</option>{opts}</select></label>'
-                  f'<label>Add tag <input name="add" list="taglist" placeholder="e.g. Walmart"></label>')
-        title = "Change the ticked items"
+    btn = lambda do, label: f'<button class="btn mini" name="do" value="{do}">{label}</button>'
+    acts = (btn("done", "✓ Done") + btn("cancel", "✕ Not needed") + btn("star", "☆ Favorite") if on_todo
+            else btn("need", "＋ Add to Todo") + btn("star", "☆ Favorite") + btn("hide", "Hide"))
+    top = (f'<div class="bulkacts"><button type="button" class="btn mini" data-pickall>Select all</button>'
+           f'<span class="gap"></span>{acts}</div>')
+    change = ""
+    if not on_todo:
+        change = (tag_picker(data, keep=True)
+                  + f'<div class="three"><label><span>Who</span><select name="owner">{people_options(data, first="(keep)")}'
+                    f'<option value="0">Anyone</option></select></label>'
+                  + '<label><span>Qty</span><input name="quantity" placeholder="(keep)" maxlength="50"></label>'
+                  + f'<label><span>Priority</span><select name="priority">{priority_options(first="(keep)")}'
+                    f'<option value="0">normal</option></select></label></div>'
+                  + '<input name="notes" placeholder="Permanent note (keep)" maxlength="1000">'
+                  + '<div data-had></div><div class="applyrow"><button class="btn mini" name="do" value="apply">Apply</button></div>')
     return (f'<form id="bulk" class="box bulk" method="post" action="/bulk">{hidden("back", link(req))}'
-            ''
-            f'{hidden("scope", "todo" if on_todo else "items")}<b>{title}</b>{fields}'
-            f'<datalist id="taglist">{names}</datalist>'
-            f'<button class="btn go" name="do" value="tags">Apply</button>{acts}</form>')
+            f'{hidden("scope", "todo" if on_todo else "items")}{selbox(req, True, " legend")}{top}{change}</form>')
 
 
 def todo_view(it, data):
@@ -714,7 +707,7 @@ def home(req, data):
     body.append(filters(req, data, group, tf, pf, select))
     if select:
         body.append(bulk_box(req, data))
-    if view == "all":
+    if view == "all" and not select:     # Select mode: only the Select panel's buttons, nothing to confuse
         body.append(fav_bar(data, back))
     for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=False):
         extra = f'<span class="count">{len(its)}</span>'
@@ -777,11 +770,10 @@ def search_results(req, data, q):
     extras = ([("tags: " + ", ".join(tags))] if tags else []) + ([f"for {person['name']}"] if person else [])
 
     def add_form(title, buttons, more=False):
-        opts = "".join(f'<option value="{n}"{" selected" if pri == n else ""}>{l}</option>'
-                       for n, l in ((1, "🔴 Urgent"), (2, "🟡 Soon")))
+
         fields = (f'<div class="addmore"><label>How much <input name="quantity" placeholder="optional" maxlength="50"></label>'
                   f'<label>Finish by <input type="date" name="due"></label>'
-                  f'<label>Priority <select name="priority"><option value="">normal</option>{opts}</select></label></div>'
+                  f'<label>Priority <select name="priority">{priority_options(pri)}</select></label></div>'
                   if more else "")
         return (f'<form class="box" method="post" action="/add">'
                 f'{hidden("name", exact["name"] if exact else name)}{hidden("tags", ",".join(tags))}'
@@ -849,10 +841,62 @@ def bought_page(req, data, log):
 
 # ---- one item ----------------------------------------------------------
 
-def pick_one(data, kind, picked):
+PRIORITIES = ((1, "🔴 Urgent"), (2, "🟡 Soon"))
+
+
+def priority_options(selected=None, first="normal"):
+    """THE priority dropdown's choices (item page, Select panel, add box)."""
+    return f'<option value="">{first}</option>' + "".join(
+        f'<option value="{n}"{" selected" if selected == n else ""}>{l}</option>' for n, l in PRIORITIES)
+
+
+def people_options(data, selected=None, first="Anyone"):
+    """THE who-does-it dropdown's choices (item page, Select panel)."""
+    return f'<option value="">{first}</option>' + "".join(
+        f'<option value="{p["id"]}"{" selected" if p["id"] == selected else ""}>{h(p["name"])}</option>'
+        for p in data["people"])
+
+
+def tag_chip(kind, name):
+    """A project/event in the tag picker: a little tag with ✕ (its hidden input keeps it)."""
+    return (f'<span class="chip tagx">{h(name)}<input type="hidden" name="tag:{h(kind)}" value="{h(name)}">'
+            f'<button type="button" data-x aria-label="Take off {h(name)}">✕</button></span>')
+
+
+def tag_picker(data, picked=(), keep=False):
+    """THE tag picker — left tabs Store / Category / Project / Event (item page AND Select panel).
+    Store, Category: ONE each → Current + Pick + or type. Project, Event: several → the list with ✕,
+    Pick adds one more, or type a new one. keep=True (Select panel): nothing picked = leave as is."""
+    types = tag_types(data)
+
+    def panel(t):
+        k, kname = t["key"], t["name"].lower()
+        mine = [x for x in data["tags"] if x["kind"] == k]
+        cur = [x for x in mine if x["id"] in picked]
+        if k in TODO_KINDS:
+            now = f'<div class="mlist" data-k="{h(k)}">' + "".join(tag_chip(k, x["name"]) for x in cur) + '</div>'
+            pick = (f'<select data-add="{h(k)}" aria-label="Add {h(kname)}"><option value="">add {"an" if kname[:1] in "aeiou" else "a"} {h(kname)}…</option>'
+                    + "".join(f'<option value="{h(x["name"])}">{h(x["name"])}</option>' for x in mine) + '</select>')
+        else:
+            pick = pick_one(data, k, picked, first="(keep)" if keep else "— none —")
+            now = "<i>each keeps its own</i>" if keep else f'<b>{h(cur[0]["name"])}</b>' if cur else '<i>none</i>'
+        # Current · Pick · or type: the same label-left rows
+        return (f'<div class="tpanel" data-k="{h(k)}"><div class="trow"><span>Current</span><div class="tnow">{now}</div></div>'
+                f'<label class="trow"><span>Pick</span>{pick}</label>'
+                f'<label class="trow"><span>or type</span><input name="new_{h(k)}" aria-label="Type a new {h(kname)}" '
+                f'placeholder="a new {h(kname)}"></label></div>')
+    show_css = "".join(f'.tagpick:has(.ttr[value="{h(t["key"])}"]:checked) .tpanel[data-k="{h(t["key"])}"]{{display:block}}'
+                       for t in types)
+    return (f'<style>{show_css}</style><div class="tagpick"><div class="ttabs">' + "".join(
+        f'<label><input class="ttr" type="radio" name="_tt" value="{h(t["key"])}"{" checked" if i == 0 else ""}>'
+        f'<span>{h(t["name"])}</span></label>' for i, t in enumerate(types))
+        + '</div>' + "".join(panel(t) for t in types) + '</div>')
+
+
+def pick_one(data, kind, picked, first="— none —"):
     """Store/Category: a plain dropdown that opens on the current choice."""
     return (f'<select class="pickone" name="tag:{h(kind)}" aria-label="{h(kind)}">'
-            f'<option value="">— none —</option>' + "".join(
+            f'<option value="">{first}</option>' + "".join(
                 f'<option value="{h(t["name"])}"{" selected" if t["id"] in picked else ""}>{h(t["name"])}</option>'
                 for t in data["tags"] if t["kind"] == kind) + '</select>')
 
@@ -918,55 +962,14 @@ def item_page(req, data, it, events):
             + '</div>'
             f'<div class="acts">{acts}</div>{box}</section>')
 
-    def ticks(kind, picked):
-        """Store/Category: pick ONE. 'change' only OPENS the choices — what you had stays picked
-        (tap it again to keep it). Project/Event: tick as many as you like."""
-        mine = [t for t in data["tags"] if t["kind"] == kind]
-        if kind in ("project", "event"):
-            return ('<div class="pickmany">' + "".join(
-                f'<label class="tick" style="--cc:{h(t["color"])}"><input type="checkbox" name="tag:{h(kind)}" '
-                f'value="{h(t["name"])}"{" checked" if t["id"] in picked else ""}><span>{h(t["name"])}</span></label>'
-                for t in mine) + '</div>')
-        return pick_one(data, kind, picked)
     # On Todo: owner / priority / date / projects / events are THIS Todo entry's (this time only).
     # Not on Todo: they are the item's DEFAULTS, copied onto the next Todo entry.
     own = it["assigned_to"] if needed else it.get("default_owner")
     pri = it["priority"] if needed else it.get("default_priority")
     picked_todo = set(it.get("todo_tag_ids", [])) if needed else set(it["tag_ids"])
-    popts = '<option value="">normal</option>' + "".join(
-        f'<option value="{n}"{" selected" if pri == n else ""}>{l}</option>'
-        for n, l in ((1, "🔴 Urgent"), (2, "🟡 Soon")))
-    people = '<option value="">Anyone</option>' + "".join(
-        f'<option value="{p["id"]}"{" selected" if p["id"] == own else ""}>{h(p["name"])}</option>'
-        for p in data["people"])
-
-    def tag_panel(t):
-        """One tag type: what it is now, and pick or type a new one. Nothing else."""
-        k, kname = t["key"], t["name"].lower()
-        multi = k in TODO_KINDS
-        picked = picked_todo if multi else set(it["tag_ids"])
-        mine = [x for x in data["tags"] if x["kind"] == k]
-        cur = [x for x in mine if x["id"] in picked]
-        if multi:   # projects/events: keep ticked to keep, untick to drop; add one more below
-            now = "".join(f'<label class="tick" style="--cc:{h(x["color"])}"><input type="checkbox" name="tag:{h(k)}" '
-                          f'value="{h(x["name"])}" checked><span>{h(x["name"])}</span></label>' for x in cur) or '<i>none</i>'
-            pick = (f'<select name="tag:{h(k)}"><option value="">— add {"an" if kname[:1] in "aeiou" else "a"} {h(kname)} —</option>'
-                    + "".join(f'<option value="{h(x["name"])}">{h(x["name"])}</option>' for x in mine if x not in cur)
-                    + '</select>')
-        else:
-            now = f'<b>{h(cur[0]["name"])}</b>' if cur else '<i>none</i>'
-            pick = pick_one(data, k, picked)
-        return (f'<div class="tpanel" data-k="{h(k)}"><div class="tnow">Current: {now}</div>'
-                f'<label class="trow"><span>Pick</span>{pick}</label>'
-                f'<label class="trow"><span>or type</span><input name="new_{h(k)}" aria-label="Type a new {h(kname)}" '
-                f'placeholder="a new {h(kname)}"></label></div>')
-    types = tag_types(data)
-    show_css = "".join(f'.tagpick:has(.ttr[value="{h(t["key"])}"]:checked) .tpanel[data-k="{h(t["key"])}"]{{display:block}}'
-                       for t in types)
-    tagpick = (f'<style>{show_css}</style><div class="tagpick"><div class="ttabs">' + "".join(
-        f'<label><input class="ttr" type="radio" name="_tt" value="{h(t["key"])}"{" checked" if i == 0 else ""}>'
-        f'<span>{h(t["name"])}</span></label>' for i, t in enumerate(types))
-        + '</div>' + "".join(tag_panel(t) for t in types) + '</div>')
+    popts, people = priority_options(pri), people_options(data, own)
+    one_each = {t for t in it["tag_ids"] if t in data["tag"] and data["tag"][t]["kind"] not in TODO_KINDS}
+    tagpick = tag_picker(data, one_each | picked_todo)
     todo_title = ("Right now on Todo" if needed
                   else "When it goes on Todo <small>(defaults)</small>")
     edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3 class="legend">Details</h3>'
@@ -991,8 +994,10 @@ def item_page(req, data, it, events):
                  if e["type"] == "assigned" else f' · “{h(e["note"])}”' if e["note"] else "")
         return (f'<li><span><b>{labels.get(e["type"], h(e["type"]))}</b>{extra}</span>'
                 f'<small>{h(pname(data, e["by_person"]))} · {day(local(e["at"]))} {clock(local(e["at"]))}</small></li>')
-    history = (f'<section class="box hist"><h3 class="legend">History</h3>'
-               f'<ul>{"".join(map(hist_row, events)) or "<li>No history yet.</li>"}</ul></section>')
+    # History: the SAME collapsible card as the list groups; closed until you open it
+    history = (f'<details class="box grp hist"><summary><span class="gname">History</span>'
+               f'<span class="count">{len(events)}</span></summary>'
+               f'<ul>{"".join(map(hist_row, events)) or "<li>No history yet.</li>"}</ul></details>')
 
     return page(req, data, it["name"], head + edit + history)
 

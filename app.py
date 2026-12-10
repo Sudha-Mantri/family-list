@@ -127,18 +127,29 @@ def act(conn, req, path):
             word = {"done": "done ✓", "cancel": "not needed", "need": "added to Todo"}[do]
             req.form["back"] = [re.sub(r"[?&]sel=1", "", req.f1("back")) or "/"]
             return back_to(req, f"{len(ids)} items {word}", evs)
-        remove = int(req.f1("remove")) if req.f1("remove").isdigit() else None
-        if req.f1("scope") == "todo":          # Todo: the entries' owner / priority / projects / events
-            owner = req.f1("owner")
+        if do == "star":
             with db.tx(conn):
-                evs = db.bulk_todo(conn, ids, me,
-                                   owner=None if owner == "" else (int(owner) if owner.isdigit() and owner != "0" else ""),
-                                   priority=None if req.f1("priority") == "" else req.f1("priority"),
-                                   add_tag=req.f1("add"), remove_tag=remove)
-            return back_to(req, f"Changed {len(ids)} Todo items", evs)
+                on = db.star_many(conn, ids)
+            return back_to(req, f"{len(ids)} items {'★ favorites' if on else 'no longer favorites'}")
+        if do == "hide":
+            with db.tx(conn):
+                for i in ids:
+                    db.archive_item(conn, i, True)
+            req.form["back"] = [re.sub(r"[?&]sel=1", "", req.f1("back")) or "/"]
+            return back_to(req, f"{len(ids)} items hidden")
+        # Items → Apply: the tag picker + Who · Qty · Priority · note. Empty = keep.
+        types = [t["key"] for t in conn.execute("SELECT key FROM tag_types WHERE special=0")]
+        listed = lambda k: [x for x in req.form.get(k, []) if x.strip()]
         with db.tx(conn):
-            db.bulk_tags(conn, ids, remove, req.f1("add"))
-        return back_to(req, f"Changed tags on {len(ids)} items")
+            for i in ids:
+                db.bulk_item(conn, i,
+                             one={k: (listed("new_" + k) or listed("tag:" + k) or [""])[-1] for k in types if k not in db.TODO_KINDS},
+                             add={k: [n for n in listed("tag:" + k) + listed("new_" + k) if n not in listed("had:" + k)]
+                                  for k in types if k in db.TODO_KINDS},
+                             drop={k: [n for n in listed("had:" + k) if n not in listed("tag:" + k)] for k in types if k in db.TODO_KINDS},
+                             owner=req.f1("owner"), priority=req.f1("priority"),
+                             quantity=req.f1("quantity"), notes=req.f1("notes"))
+        return back_to(req, f"Changed {len(ids)} items")
 
     if path == "/favs/need":               # ★ Items tab: put every favorite on Todo
         with db.tx(conn):

@@ -498,35 +498,35 @@ def unbuy(db, event_id, person):
     return need_item(db, ev["item_id"], person)
 
 
-def bulk_todo(db, item_ids, person, owner=None, priority=None, add_tag="", remove_tag=None):
-    """Select mode on Todo: set owner / priority / add or remove a project or event — on the
-    Todo entries only (the items keep their defaults). Store/Category changes go to the item."""
-    evs = []
-    for item_id in item_ids:
-        if owner is not None:
-            evs += assign_item(db, item_id, owner, person)
-        if priority is not None:
-            db.execute("UPDATE items SET priority=? WHERE id=?", (prio(priority), item_id))
-        if remove_tag:
-            db.execute("DELETE FROM todo_tags WHERE item_id=? AND tag_id=?", (item_id, remove_tag))
-            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id=? AND tag_id IN "
-                       "(SELECT id FROM tags WHERE kind NOT IN ('project','event'))", (item_id, remove_tag))
-        if clean(add_tag, required=False):
-            tid = tag_id(db, add_tag)
-            kind = db.execute("SELECT kind FROM tags WHERE id=?", (tid,)).fetchone()[0]
-            if kind in TODO_KINDS:
-                db.execute("INSERT OR IGNORE INTO todo_tags VALUES(?,?)", (item_id, tid))
-            else:
-                add_tags(db, item_id, [add_tag])
-    return evs
+def bulk_item(db, item_id, one, add, drop, owner="", priority="", quantity="", notes=""):
+    """Select mode on Items → Apply, for ONE ticked item. Empty = keep as is.
+    one  = {store/category kind: name} → replaces that one (same as the row's quick dropdown)
+    add / drop = {project/event kind: [names]} → added to / taken off the item (others stay)
+    owner / priority → the item's defaults for Todo ("0" = Anyone / normal)."""
+    set_place(db, item_id, {k: v for k, v in one.items() if v})
+    for k, names in add.items():
+        for n in names:
+            db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tag_id(db, n, k)))
+    for k, names in drop.items():
+        for n in names:
+            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN (SELECT id FROM tags WHERE kind=? AND name=?)",
+                       (item_id, k, n))
+    if owner != "":
+        db.execute("UPDATE items SET default_owner=? WHERE id=?", (person_or_none(db, owner if owner != "0" else None), item_id))
+    if priority != "":
+        db.execute("UPDATE items SET default_priority=? WHERE id=?", (prio(priority), item_id))
+    if clean(quantity, required=False):
+        db.execute("UPDATE items SET quantity=? WHERE id=?", (clean(quantity, max_len=50), item_id))
+    if clean(notes, required=False):
+        db.execute("UPDATE items SET notes=? WHERE id=?", (clean(notes, max_len=1000), item_id))
 
 
-def bulk_tags(db, item_ids, remove_tag, add_tag):
-    for item_id in item_ids:
-        if remove_tag:
-            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id=?", (item_id, remove_tag))
-        if add_tag:
-            add_tags(db, item_id, [add_tag])
+def star_many(db, item_ids):
+    """☆ Favorite in Select mode: star them all — or, if every one is already starred, unstar them."""
+    q = ",".join("?" * len(item_ids))
+    all_on = db.execute(f"SELECT COUNT(*) FROM items WHERE starred=1 AND id IN ({q})", item_ids).fetchone()[0] == len(item_ids)
+    db.execute(f"UPDATE items SET starred=? WHERE id IN ({q})", [0 if all_on else 1] + list(item_ids))
+    return not all_on
 
 
 # ------------------------------------------------------------ tags

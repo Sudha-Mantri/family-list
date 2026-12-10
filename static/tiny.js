@@ -129,6 +129,48 @@
       box.querySelectorAll("input.pick").forEach(function (c) { c.checked = g.checked; });
     });
   });
+  // THE tag picker (item page + Select panel): projects/events are a list of little tags with ✕
+  var chipFor = function (k, name, had) {
+    var s = document.createElement("span"); s.className = "chip tagx" + (had ? " had" : "");
+    s.textContent = name;
+    var i = document.createElement("input"); i.type = "hidden"; i.name = "tag:" + k; i.value = name;
+    var x = document.createElement("button"); x.type = "button"; x.setAttribute("data-x", ""); x.textContent = "✕";
+    x.setAttribute("aria-label", "Take off " + name);
+    s.appendChild(i); s.appendChild(x); return s;
+  };
+  document.addEventListener("click", function (e) {
+    var x = e.target.closest && e.target.closest(".tagpick [data-x]");
+    if (x) x.closest(".chip").remove();
+  });
+  document.addEventListener("change", function (e) {
+    var sel = e.target.closest && e.target.closest(".tagpick select[data-add]");
+    if (!sel || !sel.value) return;
+    var k = sel.dataset.add, list = sel.closest(".tpanel").querySelector(".mlist");
+    var have = Array.prototype.some.call(list.querySelectorAll("input"), function (i) { return i.value === sel.value; });
+    if (!have) list.appendChild(chipFor(k, sel.value, false));
+    sel.value = "";
+  });
+  // Select panel on Items: the lists show the ticked items' projects/events (✕ = take it off them all)
+  var bulk = document.getElementById("bulk"), hadBox = bulk && bulk.querySelector("[data-had]");
+  if (hadBox) {
+    var redraw = function () {
+      var have = {};
+      document.querySelectorAll("input.pick:checked").forEach(function (c) {
+        (c.dataset.tags || "").split("|").forEach(function (t) { if (t) have[t] = 1; });
+      });
+      bulk.querySelectorAll(".mlist .chip.had").forEach(function (c) { c.remove(); });
+      hadBox.innerHTML = "";
+      Object.keys(have).forEach(function (t) {
+        var k = t.split(":")[0], name = t.slice(k.length + 1), list = bulk.querySelector('.mlist[data-k="' + k + '"]');
+        if (!list) return;
+        list.insertBefore(chipFor(k, name, true), list.firstChild);
+        var h = document.createElement("input"); h.type = "hidden"; h.name = "had:" + k; h.value = name; hadBox.appendChild(h);
+      });
+    };
+    document.addEventListener("change", function (e) { if (e.target.matches && e.target.matches("input.pick, input.gpick")) redraw(); });
+    document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-pickall], input.gpick")) setTimeout(redraw, 0); });
+    redraw();
+  }
   document.querySelectorAll("[data-pickall]").forEach(function (b) {
     b.addEventListener("click", function () {
       var picks = document.querySelectorAll("input.pick"), all = Array.prototype.every.call(picks, function (c) { return c.checked; });
