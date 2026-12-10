@@ -330,8 +330,10 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--mint); }
 /* ============ 15. Phones: nothing wider than the screen, tabs above Android/iPhone bars ============ */
 html, body { overflow-x: hidden; }
 .tabbar { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-main { padding-bottom: 140px; }
+@media (max-width: 599px) { main { padding-bottom: 140px; } }
 .ev { font-size: 10.5px; }
+/* picked tab: deep green with white, not pale mint (light mode only; dark.css keeps its own) */
+html:not(.dark) .ev.on { color: #fff; background: var(--green); }
 @media (max-width: 480px) {
   /* Items rows: keep ☆, qty, ＋. Rename and organic live on the item page (tap the name). */
   .item form.one:has(> .tool:not(.star)) { display: none; }
