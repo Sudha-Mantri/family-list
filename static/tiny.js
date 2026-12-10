@@ -11,14 +11,23 @@
  *                3. Fade the "Done ✓ / Undo" message after 10 seconds
  */
 (function () {
-  // 1. live refresh: only when nobody is typing and no "Are you sure?" box is open
+  // 1. live refresh — ONLY the tab you are looking at checks (every 5 s);
+  //    hidden tabs never check; when you come back to a tab it checks at once (⏳ while it updates).
   var v = document.body.dataset.version;
-  setInterval(function () {
+  function busy(on) {
+    var x = document.getElementById("hourglass");
+    if (on && !x) { x = document.createElement("div"); x.id = "hourglass"; x.textContent = "⏳"; document.body.appendChild(x); }
+    if (!on && x) x.remove();
+  }
+  function check(show) {
     if (document.hidden || document.querySelector(".confirm") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-    fetch("/version").then(function (r) { return r.text(); }).then(function (now) {
-      if (now && now !== v) location.reload();
-    }).catch(function () {});
-  }, 60000);   // every 60 s (the free website has ONE worker: more often = a queue)
+    if (show) busy(true);
+    fetch("/version", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (now) {
+      if (now && now !== v) { busy(true); location.reload(); } else busy(false);
+    }).catch(function () { busy(false); });
+  }
+  setInterval(function () { check(false); }, 5000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) check(true); });
 
   // 2. collapsed groups
   var closed = JSON.parse(localStorage.getItem("closed") || "[]");

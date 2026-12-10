@@ -619,3 +619,6 @@ html.dark .item .info { color: #6FB3FF; }
 :root .item.cat { grid-template-areas: "name qty . act" "note note note act" "sub sub sub act"; }
 :root .item.cat .notebox { grid-area: note; grid-column: auto; }
 .deltype { margin: 14px 0 4px; text-align: right; } .deltype .btn.danger { color: #D93025; }
+/* ⏳ while a tab you came back to is updating */
+#hourglass { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 99; padding: 6px 12px; font-size: 18px;
+  border-radius: 999px; background: var(--list-head); border: 1px solid var(--list-line); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
