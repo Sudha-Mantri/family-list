@@ -741,3 +741,9 @@ html:root:root .ihead .legend-r.trash { display: flex; gap: 6px; }
 html:root:root .ihead .legend-r.trash .ico { text-decoration: none; padding: 0 4px; }
 html:root:root .ihead .legend-r.trash { align-items: center; }
 html:root:root .ihead .legend-r.trash svg.eye { width: 24px; height: 24px; color: var(--list-soft); display: block; }
+/* On Todo: label left of its box, two per line */
+html:root:root form.edit .two.inl { gap: 10px; margin-bottom: 8px; }
+html:root:root form.edit .two.inl > label { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; }
+html:root:root form.edit .two.inl > label > span { font-size: 14px; color: var(--list-soft); white-space: nowrap; }
+html:root:root form.edit .two.inl > label > select, html:root:root form.edit .two.inl > label > input { flex: 1; min-width: 0; width: auto; margin: 0; }
+html:root:root form.edit > input.notesbox { height: auto; min-height: 0; }

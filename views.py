@@ -959,20 +959,20 @@ def item_page(req, data, it, events):
         f'<label><input class="ttr" type="radio" name="_tt" value="{h(t["key"])}"{" checked" if i == 0 else ""}>'
         f'<span>{h(t["name"])}</span></label>' for i, t in enumerate(types))
         + '</div>' + "".join(tag_panel(t) for t in types) + '</div>')
-    todo_title = ("On Todo now <small>(this time only)</small>" if needed
+    todo_title = ("Right now on Todo" if needed
                   else "When it goes on Todo <small>(defaults)</small>")
     edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3 class="legend">Details</h3>'
             f'<label class="trow"><span>Name</span><input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
             f'<textarea class="notesbox" name="notes" rows="2" maxlength="1000" aria-label="Notes" '
-            f'placeholder="Add notes if any">{h(it["notes"])}</textarea>'
+            f'placeholder="Add a permanent note for this item">{h(it["notes"])}</textarea>'
             + tagpick
             + f'<h3 class="todohead">{todo_title}</h3>'
-            f'<div class="two"><label>Who does it <select name="assigned_to">{people}</select></label>'
-            f'<label>Priority <select name="priority">{popts}</select></label></div>'
-            + (f'<div class="two"><label>How much <input name="quantity" value="{h(it["quantity"])}" placeholder="2 lbs" '
-               f'maxlength="60"></label><label>Finish by <input type="date" name="due" value="{h(it["due"] or "")}"></label></div>'
-               f'<label>Note for this time <input name="request_note" value="{h(it["request_note"] or "")}" maxlength="300" '
-               f'placeholder="e.g. 1 oolong, 1 milk tea"></label>'
+            f'<div class="two inl"><label><span>Who</span><select name="assigned_to">{people}</select></label>'
+            f'<label><span>Priority</span><select name="priority">{popts}</select></label></div>'
+            + (f'<div class="two inl"><label><span>Qty</span><input name="quantity" value="{h(it["quantity"])}" placeholder="2 lbs" '
+               f'maxlength="60"></label><label><span>Finish by</span><input type="date" name="due" value="{h(it["due"] or "")}"></label></div>'
+               f'<input class="notesbox" name="request_note" value="{h(it["request_note"] or "")}" maxlength="300" '
+               f'aria-label="Note for this time" placeholder="One-time note (clears when done)">'
                if needed else "")
             + '<button class="btn go">Save</button></form>')
 
