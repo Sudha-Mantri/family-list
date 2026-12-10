@@ -170,6 +170,9 @@ document.addEventListener("click", function (e) {
       var q = document.createElement("li");
       q.className = "qrow"; q.innerHTML = html;
       li.after(q);
+      var sels = q.querySelectorAll("select");
+      sels.forEach(function (sel) { sel.addEventListener("change", function () { sel.form.submit(); }); });
+      if (sels.length === 1) { try { sels[0].showPicker(); } catch (x) { sels[0].focus(); } }
     })
     .catch(function () { location.href = a.href; });
 });

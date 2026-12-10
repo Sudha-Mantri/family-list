@@ -551,3 +551,5 @@ li.qrow .qacts { display: flex; gap: 8px; margin-top: 10px; }
 .tpanel select { width: 100%; margin-top: 4px; }
 .tpanel input[name^=new_] { width: 100%; margin-top: 8px; }
 li.qrow .one label { display: block; font-size: 14px; color: var(--list-soft); }
+li.qrow { padding: 8px 14px; }
+li.qrow select { margin-top: 0; }

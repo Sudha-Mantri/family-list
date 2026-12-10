@@ -850,12 +850,12 @@ def quick_panel(req, data, it):
             sel = (f'<select class="pickone" name="tag:{h(k)}"><option value="">— none —</option>' + "".join(
                 f'<option value="{h(x["name"])}"{" selected" if x["name"] == old else ""}>{h(x["name"])}</option>'
                 for x in mine) + '</select>')
-            cells += f'<label>{h(t["icon"])} {h(t["name"])}{sel}</label>{hidden("old", old)}'
+            cells += sel + hidden("old", old)
         else:
-            cells += f'<label>{h(t["icon"])} {h(t["name"])}{pick_one(data, k, picked)}</label>'
+            cells += pick_one(data, k, picked)
+    # just the dropdown(s): picking a choice saves it (✎ on the row is the full page)
     return (f'<form class="qpanel" method="post" action="/item/{it["id"]}/place">{hidden("back", back)}'
-            f'<div class="{"two" if len(kinds) > 1 else "one"}">{cells}</div><div class="qacts"><button class="btn go mini">Save</button>'
-            f'<a class="btn ghost mini" href="/item/{it["id"]}?{urlencode({"back": back})}">More…</a></div></form>')
+            f'<div class="{"two" if len(kinds) > 1 else "one"}">{cells}</div></form>')
 
 
 def item_page(req, data, it, events):
