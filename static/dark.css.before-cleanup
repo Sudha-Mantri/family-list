@@ -1,0 +1,83 @@
+/**
+ * File:        dark.css
+ * Description: Black theme for Family List (Apple dark greys).
+ *              Only applies when <html class="dark"> (the 🌙 button in the header).
+ *              The white theme lives untouched in styles.css.
+ *              Rule: everything is black / grey / white. Orange ONLY on the bottom tab bar.
+ *              Red/orange/blue stay on priority numbers and late dates (they mean something).
+ */
+
+html.dark {
+  color-scheme: dark;
+  --page:  #000000;   /* the app: black */
+  --card:  #1C1C1E;   /* cards */
+  --tile:  #2C2C2E;   /* inputs, buttons */
+  --ink:   #ECECEE;   /* text: soft white */
+  --soft:  #98989F;   /* secondary text */
+  --green: #3A3A3C;   /* "filled" buttons become grey */
+  --leaf:  #ECECEE;   /* links and outlines: white-ish */
+  --mint:  #2C2C2E;   /* messages: plain grey */
+  --amber: #1C1C1E;   /* needed rows: no tint, just the card */
+  --line:  #38383A;   /* separators */
+  --red:   #FF453A;
+  --orange: #FF9F0A;  /* tab bar only */
+}
+
+/* surfaces: grey, never white */
+html.dark .btn.ghost, html.dark .btn.mini, html.dark .chip, html.dark .me, html.dark .act, html.dark .act.done,
+html.dark .confirm, html.dark .seg, html.dark .tick span, html.dark .by, html.dark .tool, html.dark .count { background: var(--tile); }
+html.dark input:not([type=checkbox]), html.dark select, html.dark textarea, html.dark .inline input { background: var(--tile); }
+html.dark .chips .chip { background: var(--tile); }
+html.dark .gotrow { background: #141416; }
+html.dark .ihead.needed { border-color: var(--line); }
+
+/* text + lines: white and grey */
+html.dark a, html.dark .back, html.dark .you, html.dark .gotrow .bought, html.dark .divider,
+html.dark .item .main, html.dark .me, html.dark .seg a { color: var(--ink); }
+html.dark .btn, html.dark .btn.ghost, html.dark .act, html.dark .act.done, html.dark .confirm, html.dark .bulk,
+html.dark .note { border-color: var(--line); }
+html.dark .btn.ghost, html.dark .act, html.dark .act.done { color: var(--ink); }
+html.dark .btn.go, html.dark .btn.mini.go { color: #fff; background: var(--green); border-color: var(--green); }
+html.dark .seg a.on { color: #000; background: var(--ink); }
+html.dark .act.checked { color: #000; background: var(--ink); border-color: var(--ink); }
+/* row circles mirror white mode: ○ done = strong outline, ✕ = soft outline, both on black */
+html.dark .act, html.dark .act.done { color: var(--ink); background: var(--page); border-color: var(--ink); }
+html.dark .act.cancel { color: var(--soft); background: var(--page); border-color: #636366; }
+html.dark .divider::before, html.dark .divider::after { background: var(--line); opacity: 1; }
+html.dark .need { color: var(--ink); }
+html.dark .note.err { color: var(--red); background: var(--tile); }
+
+/* header */
+html.dark .hero { color: #fff; background: #1B5E3F; }   /* header stays green in both themes */
+html.dark .logo { background: transparent; }
+
+/* priority + dates keep their meaning colors */
+html.dark .pri { background: #0A84FF; }
+html.dark .pri.p1, html.dark .mic.on { background: #FF453A; }
+html.dark .pri.p2 { background: #FF9F0A; }
+html.dark .needby.soon { color: #FFD60A; }
+html.dark .needby.over { color: #FF453A; }
+html.dark .tool.leaf.on { background: rgba(48, 209, 88, .18); border-color: #30D158; }   /* organic stays green */
+html.dark .box, html.dark .confirm { box-shadow: none; }
+
+/* bottom tab bar: the ONLY orange */
+html.dark .tabbar { background: var(--card); border-top-color: var(--line); }
+html.dark .ev { color: var(--soft); }
+html.dark .ev.on { color: var(--orange); background: var(--tile); }
+
+/* theme button */
+.theme { flex: none; width: 34px; height: 34px; padding: 0; font-size: 17px; cursor: pointer;
+         background: transparent; border: 0; border-radius: 50%; }
+
+/* computer: grey screen around a black app */
+@media (min-width: 600px) {
+  html.dark body { background: #3A3A3C; }   /* phones: the app fills the screen, so it stays black */
+  html.dark .app { border-color: #48484A; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+}
+html.dark .tool.star.on { background: rgba(255, 214, 10, .15); border-color: #FFD60A; color: #FFD60A; }
+html.dark .fav { color: #FFD60A; }
+/* bottom tabs: idle icons + labels clearly white, not dim grey */
+html.dark .ev { color: #E5E5EA; }
+html.dark .ev .ic svg { stroke-width: 2.2; }
+/* picked tab: brand green with white, same as light mode (no orange) */
+html.dark .ev.on { color: #fff; background: #1B5E3F; }

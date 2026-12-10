@@ -1,0 +1,831 @@
+/**
+ * Copyright:   © 2026 Magnata, Inc. All rights reserved.
+ * File:        styles.css
+ * Author:      Sudha Mantri
+ * Company:     Magnata, Inc.
+ * Date:        2026-12-09
+ * Version:     1.1
+ * Description: All styles for Family List, in one place. Each look is
+ *              defined ONCE and reused (one button, one input, one box…).
+ *                1. Colors & sizes          (change the whole app here)
+ *                2. Shared pieces           box, button, input, chip, dot, note
+ *                3. Header & tab bar
+ *                4. Lists & item rows
+ *                5. "Are you sure?" box
+ *                6. Page extras             filters, shop, item, tags/family
+ *                7. Computer screens        phone-width frame
+ *              Sizes follow the Seating App (520px phone width, 16px inputs).
+ *              Any color piece (chip, dot, tag tick) takes its color from --cc.
+ */
+
+/* ============ 1. Colors & sizes ============ */
+:root {
+  --page:  #F4F6F5;   /* clean cool white */
+  --card:  #FFFFFF;
+  --ink:   #101814;   /* near-black text */
+  --soft:  #5B6660;   /* secondary text */
+  --green: #1B5E3F;   /* header, main buttons */
+  --leaf:  #24804F;
+  --mint:  #E6F4EC;   /* selected tab, ok message */
+  --amber: #FFF8E1;   /* "needed" rows */
+  --line:  #E2E6E4;
+  --red:   #C0392B;
+  --sans:  system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: var(--sans);   /* crisp: one sans font everywhere */
+  --width: 520px;     /* phone width, same as the Seating App */
+  --r:     8px;       /* corner of buttons and inputs */
+  --rbox:  12px;      /* corner of boxes */
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.35 var(--sans); }
+a { color: var(--leaf); }
+main { max-width: var(--width); margin: 0 auto; padding: 0 10px 110px; }
+form { margin: 0; }
+.center { text-align: center; font-size: 14px; }
+.hint { margin: 0 0 8px; font-size: 14px; color: var(--soft); }
+.red { color: var(--red) !important; }
+
+/* ============ 2. Shared pieces ============ */
+/* box: every white card */
+.box { margin-top: 8px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--rbox); overflow: hidden; }
+.box h2, .box h3 { margin: 0 0 6px; font-family: var(--serif); font-weight: normal; }
+.box h2 { font-size: 24px; }
+.box h3 { font-size: 19px; }
+
+/* button: .btn + one of .go (filled) .ghost (outline) .mini (small); add .red for danger */
+.btn { display: inline-block; padding: 9px 14px; font: 600 15px var(--sans); white-space: nowrap; text-decoration: none;
+       text-align: center; cursor: pointer; border: 1.5px solid var(--green); border-radius: var(--r); }
+.btn.go { color: #fff; background: var(--green); }
+.btn.ghost { color: var(--green); background: #fff; }
+.btn.mini { padding: 5px 10px; font-size: 13px; color: var(--ink); background: #fff; border-color: var(--line); }
+.btn.mini.go { color: #fff; background: var(--green); border-color: var(--green); }
+.btn.red { border-color: var(--red); }
+.btn.go.red { color: #fff !important; background: var(--red); }
+
+/* input: every text box, date, select and textarea */
+input:not([type=checkbox]), select, textarea {
+  width: 100%; min-width: 0; padding: 8px 10px; font: 16px var(--sans);   /* 16px: phones do not zoom in */
+  color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: var(--r); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--leaf); }
+input[type=checkbox] { width: 24px; height: 24px; flex: none; accent-color: var(--green); }
+
+/* input + button on one line */
+.quick { display: flex; gap: 6px; }
+.quick input { flex: 1; }
+
+/* chip: tag or person pill; .on = filled */
+.chip { flex: none; display: inline-block; padding: 3px 10px; font-size: 13px; color: var(--ink); text-decoration: none;
+        white-space: nowrap; background: #fff; border: 1.5px solid var(--cc); border-radius: 999px; }
+.chip.on { color: #fff; background: var(--cc); font-weight: 600; }
+.dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--cc); }
+
+/* note: messages ("Got eggs ✓  Undo", errors, tips) */
+.note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 10px 12px;
+        font-size: 15px; background: var(--mint); border: 1px solid #BFDCC8; border-radius: 12px; transition: opacity .6s; }
+.note.err { color: var(--red); background: #FBE6E4; border-color: #EDB9B3; }
+.note.gone { opacity: 0; }
+
+/* ============ 3. Header & tab bar ============ */
+.hero { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 8px; margin: 0 -10px 4px;
+        padding: 8px 10px; color: #fff; background: var(--green); }
+.logo { display: grid; place-items: center; width: 42px; height: 42px; font-size: 24px; text-decoration: none;
+        background: rgba(255, 255, 255, .15); border-radius: 50%; }
+.hero h1 { margin: 0; font-family: var(--serif); font-weight: normal; font-size: 24px; line-height: 1.1; }
+.hero .sub { font-size: 10.5px; letter-spacing: 2px; text-transform: uppercase; opacity: .8; }
+.me { padding: 5px 11px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap;
+      background: #fff; border-left: 6px solid var(--cc, #999); border-radius: 16px; }
+.me.none { color: var(--red); --cc: var(--red); }
+
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+          background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0, 0, 0, .08); }
+.events { display: flex; max-width: var(--width); margin: 0 auto; }
+.ev { position: relative; flex: 1 1 0; min-width: 0; padding: 4px 0 3px; text-align: center; font-size: 11px; line-height: 1.1;
+      color: var(--soft); text-decoration: none; border-radius: 12px; }
+.ev .ic { display: block; font-size: 26px; line-height: 1.15; opacity: .6; }
+.ev.on { font-weight: 700; color: var(--green); background: var(--mint); }
+.ev.on .ic { opacity: 1; transform: scale(1.1); }
+.ev .n { position: absolute; top: 0; left: 55%; min-width: 18px; padding: 1px 5px; font-size: 11px; color: #fff;
+         background: var(--red); border-radius: 999px; }
+
+/* ============ 4. Lists & item rows ============ */
+.grp { padding: 0; }
+.grp summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; list-style: none;
+               font-family: var(--serif); font-size: 19px; border-bottom: 1px solid var(--line); }
+.grp summary::-webkit-details-marker { display: none; }
+.grp summary::before { content: "▾"; width: 12px; font-size: 14px; color: var(--soft); }
+.grp:not([open]) summary::before { content: "▸"; }
+.grp:not([open]) summary { border-bottom: 0; }
+.gname { flex: 1; }
+.count { min-width: 26px; padding: 1px 8px; text-align: center; font: 600 13px var(--sans); color: var(--soft);
+         background: var(--page); border-radius: 999px; }
+.gshop { font-size: 20px; text-decoration: none; }
+.ghead { padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--soft); border-bottom: 1px solid var(--line); }
+.empty { padding: 22px 12px; text-align: center; font-size: 17px; }
+.empty small { display: block; margin-top: 6px; font-size: 14px; color: var(--soft); }
+
+.items { list-style: none; margin: 0; padding: 0; }
+.item { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line); scroll-margin-top: 80px; }
+.item:last-child { border-bottom: 0; }
+.item.needed, .confirm-row { background: var(--amber); }
+.item .main { flex: 1; min-width: 0; padding: 9px 0; color: var(--ink); text-decoration: none; }
+.item .name { display: block; font-size: 17px; font-weight: 600; }
+.item .qty { font-size: 14px; font-weight: normal; color: var(--soft); }
+.meta { display: block; margin-top: 1px; font-size: 12.5px; color: var(--soft); }
+.need { color: #8A5A00; font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chips .chip { padding: 1px 8px; font-size: 12px; border-width: 1px; background: color-mix(in srgb, var(--cc) 12%, #fff); }
+.chips .who { font-weight: 600; }
+.gotrow .name { font-weight: normal; color: var(--soft); }
+.gotrow { background: #F1F6F2; }
+.gotrow .bought { color: var(--green); }
+.divider { display: flex; align-items: center; gap: 10px; margin: 22px 4px 0; color: var(--green); font-weight: 700; font-size: 14px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 2px; background: var(--green); opacity: .35; }
+.gotrow .quickneed .btn { white-space: nowrap; }
+form.one:has(.clearbought) { display: flex; justify-content: flex-end; margin-top: 6px; }
+/* round ＋ / ✓ button at the end of a row */
+.act { flex: none; display: grid; place-items: center; width: 44px; height: 44px; font-size: 22px; font-weight: 700;
+       text-decoration: none; color: var(--green); background: #fff; border: 2px solid var(--green); border-radius: 50%; }
+/* in the cart: an empty circle you tap to check off; bought rows show it checked */
+.act.done { color: var(--green); background: #fff; }
+.act.done:hover::after { content: "✓"; opacity: .35; }
+.act.checked { color: #fff; background: var(--green); }
+/* the two row buttons: same size, compact */
+.item .act { width: 34px; height: 34px; font-size: 17px; border-width: 2px; }
+.act.cancel { color: var(--soft); border-color: #d9d4c7; font-weight: 400; }
+button.act { padding: 0; cursor: pointer; font-family: inherit; }
+.quickneed { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; }
+.quickneed input { width: 64px; padding: 8px 6px; font-size: 15px; text-align: center; }
+.item.big .name { font-size: 21px; }
+.item.big .main { padding: 14px 0; }
+.item.big .act { width: 46px; height: 46px; font-size: 22px; }
+
+/* ============ 5. "Are you sure?" box ============ */
+.confirm-row { padding: 0 8px 8px; }
+.confirm { margin-top: 8px; padding: 12px; background: #fff; border: 2px solid var(--green); border-radius: 14px;
+           box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
+.confirm.red { border-color: var(--red); }
+.ctitle { margin: 0 0 8px; font-size: 18px; }
+.ctitle small { display: block; font-size: 13px; color: var(--soft); }
+.cfields { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cfields > input { flex: 1 1 160px; }
+.due { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--soft); }
+.cbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.cbtns .go { flex: 1; padding: 11px 14px; font-size: 16px; }
+
+/* ============ 6. Page extras ============ */
+/* filters (home) */
+.filters { margin-top: 8px; }
+.seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; font-size: 13px; background: #fff; border: 1px solid var(--line); border-radius: 999px; }
+.seg span { padding: 0 6px 0 8px; color: var(--soft); }
+.seg a { padding: 4px 11px; color: var(--ink); text-decoration: none; border-radius: 999px; }
+.seg a.on { color: #fff; background: var(--green); font-weight: 600; }
+.chiprow { display: flex; gap: 6px; margin-top: 8px; padding-bottom: 4px; overflow-x: auto; scrollbar-width: none; }
+.frow { display: flex; justify-content: flex-end; gap: 14px; font-size: 13px; }
+.clear { color: var(--soft); }
+.shopbtn { display: block; margin-top: 8px; padding: 12px; font-size: 17px; background: var(--leaf); border-color: var(--leaf); }
+.bulk { display: grid; gap: 8px; border: 2px solid var(--green); }
+.bulk label { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+
+/* shopping mode */
+.shophead { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 12px; color: #fff;
+            background: var(--green); border-left: 10px solid var(--cc); border-radius: var(--rbox); }
+.shophead h2 { flex: 1; margin: 0; font-family: var(--serif); font-weight: normal; font-size: 24px; }
+.shophead .back { margin: 0; color: #fff; }
+.shophead span { font-size: 14px; opacity: .85; }
+
+/* item page */
+.back { display: inline-block; margin-top: 10px; font-size: 15px; font-weight: 600; text-decoration: none; }
+.ihead.needed { background: var(--amber); border-color: #E9C766; }
+.ihead .meta { font-size: 14px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.edit { display: grid; gap: 8px; }
+.edit label { display: grid; gap: 3px; font-size: 13px; color: var(--soft); }
+.edit .go { justify-self: start; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lbl { font-size: 13px; color: var(--soft); }
+.ticks { display: flex; flex-wrap: wrap; gap: 6px; }
+.tick input { position: absolute; opacity: 0; }
+.tick span { display: inline-block; padding: 5px 12px; font-size: 14px; background: #fff; border: 1.5px solid var(--cc); border-radius: 999px; cursor: pointer; }
+.tick input:checked + span { color: #fff; background: var(--cc); font-weight: 600; }
+.tick input:checked + span::before { content: "✓ "; }
+.tick input:focus-visible + span { outline: 2px solid var(--ink); }
+.hist ul { list-style: none; margin: 0; padding: 0; }
+.hist li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
+.hist li:last-child { border-bottom: 0; }
+.hist small { color: var(--soft); white-space: nowrap; }
+
+/* tags & family rows (named_row) */
+.tags { list-style: none; margin: 0; padding: 0; }
+.tags > li { padding: 8px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 80px; }
+.tags > li:last-child { border-bottom: 0; }
+.trow { display: flex; align-items: center; gap: 8px; }
+.inline { display: flex; flex: 1; gap: 6px; }
+.inline input { font-weight: 600; background: var(--page); border-color: transparent; }
+.tmeta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin: 4px 0 0 20px; font-size: 13px; color: var(--soft); }
+.tacts { display: flex; gap: 12px; }
+.you { font-size: 13px; font-weight: 700; color: var(--leaf); white-space: nowrap; }
+
+/* ============ 7. Computer screens: phone-width frame (like the Seating App) ============ */
+@media (min-width: 600px) {
+  body { background: #E5E0D4; }
+  .app { display: flex; flex-direction: column; width: var(--width); height: calc(100vh - 32px); margin: 16px auto; overflow: hidden;
+         background: var(--page); border: 4px solid var(--green); border-radius: 26px; box-shadow: 0 8px 40px rgba(31, 90, 61, .25); }
+  main { flex: 1; width: 100%; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 0;
+         scrollbar-width: thin; scrollbar-color: rgba(31, 90, 61, .4) transparent; }
+  main > * { flex-shrink: 0; } /* never squash/clip cards to fit the frame */
+  .tabbar { position: sticky; bottom: 0; margin: auto -10px 0; box-shadow: none; }
+}
+
+/* ============ 8. Priority + finish-by dates ============ */
+.pri { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%;
+       font-size: 12px; font-weight: 800; vertical-align: 2px; color: #fff; background: #2e86ab; }
+.pri.p1 { background: #c0392b; }
+.pri.p2 { background: #e67e22; }
+.needby { font-weight: 700; color: var(--soft); white-space: nowrap; }
+.needby.soon { color: #c96a00; }
+.needby.over { color: #c0392b; }
+/* one compact line under the name: creator · needed-by · tags */
+.item .meta, .item .chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+                            margin-top: 3px; vertical-align: middle; }
+.item .chips { margin-left: 6px; }
+.addmore { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.addmore label { display: flex; flex-direction: column; flex: 1 1 120px; font-size: 13px; color: var(--soft); }
+.sect { margin: 18px 4px 0; font-family: var(--serif); font-weight: normal; font-size: 20px; }
+.seg { overflow-x: auto; scrollbar-width: none; }
+.quick .qtyin { flex: 0 0 70px; width: 70px; }
+.gotrow .one .btn { white-space: nowrap; }
+
+/* ============ 9. People on a row: creator = initials, owner = 🙋 icon ============ */
+.by { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; margin-right: 2px;
+      border: 2px solid var(--cc, #999); border-radius: 50%; font-size: 10px; font-weight: 800; color: var(--cc, #999);
+      background: #fff; vertical-align: middle; }
+.by.none { --cc: #aaa; }
+.owner { display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px 2px 6px; border-radius: 999px;
+         font-size: 13px; font-weight: 700; color: #fff; background: var(--cc, #555); }
+
+/* ============ 10. Pick ONE tag per type: once picked, the others hide ============ */
+.pick1, .pickmany { display: contents; }
+/* Store/Category picked: show only that one + a "change" button. "change" just OPENS the list —
+   the current one stays ticked (tap it again to keep it, or tap another). */
+.pick1:has(input[type=radio]:checked:not([value=""])):not(:has(.chg:checked)) .tick:not(:has(input:checked)) { display: none; }
+.pick1 .chgbtn { display: none; cursor: pointer; padding: 5px 10px; font-size: 13px; font-weight: 600; color: var(--green);
+  border: 1px dashed var(--green); border-radius: 999px; }
+.pick1:has(input[type=radio]:checked:not([value=""])) .chgbtn { display: inline-block; }
+.pick1 .chgbtn::after { content: "✎ change"; }
+.pick1:has(.chg:checked) .chgbtn::after { content: "✓ done"; }
+.todohead { margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.todohead small { font-weight: 400; color: var(--soft); font-size: 13px; }
+
+/* ============ 11. Voice button ============ */
+.mic { flex: none; padding: 0 10px; font-size: 18px; }
+.mic.on { background: #c0392b; color: #fff; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .6; } }
+
+/* ============ 12. Row tools (Items tab): ✎ rename, 🌿 organic ============ */
+.tool { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+        background: #fff; color: var(--soft); font-size: 14px; cursor: pointer; }
+.tool.leaf { filter: grayscale(1); opacity: .45; }
+.tool.leaf.on { filter: none; opacity: 1; border-color: #3bb273; background: #eaf7ee; }
+.organic { font-size: 14px; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+label.check input { width: 20px; height: 20px; accent-color: #3bb273; }
+
+/* ============ 13. Crisp: sharp text, thin lines, flat cards ============ */
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.box { border-color: var(--line); box-shadow: 0 1px 2px rgba(16, 24, 20, .05); }
+.box h2, .box h3, .hero h1, .shophead h2, .sect { font-weight: 700; letter-spacing: -.01em; }
+.box h2, .hero h1, .shophead h2 { font-size: 21px; }
+.box h3, .sect { font-size: 17px; }
+.grp summary { font-size: 16px; font-weight: 700; }
+input:not([type=checkbox]), select, textarea { border-width: 1px; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--mint); }
+.chip, .tick span { border-width: 1px; }
+.item .name { font-size: 16px; }
+.item .act { border-width: 1.5px; }
+.tabbar { box-shadow: none; }
+.ev .ic { font-size: 22px; }
+.confirm { border-width: 1.5px; box-shadow: 0 6px 20px rgba(16, 24, 20, .10); }
+@media (min-width: 600px) {
+  body { background: #E8ECEA; }
+  .app { border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 10px 40px rgba(16, 24, 20, .12); }
+}
+
+/* computer frame: no scrollbar strip, cards reach the edge like on a phone */
+@media (min-width: 600px) { main { scrollbar-width: none; } main::-webkit-scrollbar { display: none; } }
+/* logo: a crisp "H" monogram instead of an emoji */
+.logo { font: 800 22px var(--sans); color: #fff; letter-spacing: -.02em; }
+/* tab icons: line drawings, grey when idle, accent when picked */
+.ev .ic { display: grid; place-items: center; height: 28px; font-size: 0; opacity: 1; transform: none; }
+.ev .ic svg { width: 24px; height: 24px; }
+.ev.on .ic { transform: none; }
+.ev.on .ic svg { stroke-width: 2.4; }
+/* header polish: room between name and subtitle; who-you-are = clean pill with a color dot */
+.hero .sub { margin-top: 4px; }
+.me { display: inline-flex; align-items: center; gap: 6px; border-left: 0; border-radius: 999px; padding: 5px 12px 5px 9px; }
+.me::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--cc, #999); }
+.logo { overflow: hidden; }
+/* theme button: same drawn icon size for sun and moon */
+.theme { display: grid; place-items: center; color: #fff; }
+.theme svg { width: 19px; height: 19px; }
+/* ☆ favorite: on the row tools, and a gold ★ next to the name */
+.tool.star { font-size: 16px; color: var(--soft); }
+.tool.star.on { color: #E0A100; border-color: #E0A100; background: #FFF6D6; }
+.fav { color: #E0A100; font-size: 14px; }
+
+/* ============ 15. Phones: nothing wider than the screen, tabs above Android/iPhone bars ============ */
+html, body { overflow-x: hidden; }
+.tabbar { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+@media (max-width: 599px) { main { padding-bottom: 140px; } }
+.ev { font-size: 10.5px; }
+/* picked tab: deep green with white, not pale mint (light mode only; dark.css keeps its own) */
+html:not(.dark) .ev.on { color: #fff; background: var(--green); }
+@media (max-width: 480px) {
+  /* Items rows: keep ☆, qty, ＋. Rename and organic live on the item page (tap the name). */
+  .item form.one:has(> .tool:not(.star)) { display: none; }
+  .item .tool { width: 30px; height: 30px; }
+  .quickneed { gap: 4px; }
+  .quickneed input { width: 46px; padding: 7px 4px; }
+  .item { padding-right: 4px; }
+}
+/* logo circle: deep green in both themes (brand) */
+.logo, html.dark .logo { background: #06241A; }
+/* search bar: the star of the page — bold green outline, magnifier, pill shape */
+form.box.search { padding: 10px; border: 0; background: transparent; box-shadow: none; }
+form.box.search .quick input { height: 50px; padding: 0 16px 0 44px; font-size: 17px; font-weight: 500;
+  border: 2px solid var(--green); border-radius: 999px; background: #fff
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5E3F' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E")
+  no-repeat 15px center / 20px; box-shadow: 0 4px 14px rgba(27, 94, 63, .18); }
+form.box.search .quick input:focus { box-shadow: 0 0 0 4px rgba(27, 94, 63, .2), 0 4px 14px rgba(27, 94, 63, .18); outline: none; }
+form.box.search .quick .btn.go { height: 50px; padding: 0 20px; border-radius: 999px; font-size: 16px; font-weight: 700; }
+html.dark form.box.search .quick input { color: var(--ink); border-color: #636366; box-shadow: none;
+  background-color: var(--card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ECECEE' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E"); }
+form.box.search .quick .mic { width: 50px; height: 50px; padding: 0; border: 2px solid var(--green); border-radius: 50%; background: #fff; }
+html.dark form.box.search .quick .mic { background: var(--card); border-color: #636366; }
+/* ★ favorites bar on Items: one tap adds all the routine stuff to Todo */
+.favbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0;
+  padding: 10px 12px; border: 1px solid #F0D27A; border-radius: var(--rbox); background: #FFF8E1; font-size: 14px; }
+.favbar > a { font-weight: 700; color: #8A6400; text-decoration: none; }
+.favbar .btn { white-space: nowrap; }
+.favdone { font-weight: 700; color: var(--leaf); }
+html.dark .favbar { background: var(--card); border-color: var(--line); }
+html.dark .favbar > a { color: #FFD60A; }
+/* Select mode: big actions first */
+.bulkacts { order: -1; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }  /* shown first; Apply stays the Enter-key button */
+/* item rows: all the same background, one clean divider line between them */
+.items > .item:last-child { border-bottom: 0; }
+/* row tools all look alike: the 🌿 is not greyed out (it turns green when on) */
+.item .tool.leaf { filter: none; opacity: 1; }
+.item .tool.leaf:not(.on) { filter: grayscale(1); }
+/* logo: no dark disc — the three circles sit right on the green header */
+.logo, html.dark .logo { background: transparent; }
+.logo svg { width: 38px; height: 38px; }
+/* more room between the app name and the subtitle */
+.hero .sub { margin-top: 10px; letter-spacing: 1.5px; }
+/* every other one-line box (new tag, new person, bought extra…) = same look as search, minus the magnifier */
+form.box:not(.search) .quick input { height: 46px; padding: 0 16px; font-size: 16px; border: 2px solid var(--green); border-radius: 999px; }
+form.box:not(.search) .quick .btn.go { height: 46px; padding: 0 18px; border-radius: 999px; font-weight: 700; }
+html.dark form.box:not(.search) .quick input { border-color: #636366; color: var(--ink); }
+/* sun / moon: just the icon, no circle behind it */
+.theme, html.dark .theme { background: transparent; border: 0; }
+.theme svg { width: 22px; height: 22px; }
+
+/* ============ 16. ONE set of list colors for Items, Tags, Team — light + dark swap only the values ============ */
+:root {   /* light = exact mirror of dark: every dark shade flipped to its light opposite (255 − value) */
+  --list-head: #E3E3E1;   /* dark #1C1C1E: lighter than rows there → darker than rows here */
+  --list-row:  #FFFFFF;   /* dark #141416: darkest there → whitest here */
+  --list-line: #B7B7B5;   /* dark #48484A */
+  --list-text: #0A0A08;   /* dark #F5F5F7 */
+  --list-soft: #2E2E29;   /* dark #D1D1D6 */
+  --list-icon: #0D0D08;   /* dark #F2F2F7 */
+  --list-ring: #71716C;   /* dark #8E8E93 */
+  --list-field:#FFFFFF;   /* dark #232326 → white buttons/qty on white rows */
+}
+html.dark {
+  --list-head: #1C1C1E; --list-row: #141416; --list-line: #48484A; --list-text: #F5F5F7;
+  --list-soft: #D1D1D6; --list-icon: #F2F2F7; --list-ring: #8E8E93; --list-field: #232326;
+}
+:root .grp summary { background: var(--list-head); }
+:root .items > .item, :root .tags > li { background: var(--list-row); border-bottom: 1px solid var(--list-line); }
+:root .tags > li { padding: 10px; }
+:root .items > .item:last-child, :root .tags > li:last-child { border-bottom: 0; }
+:root .item .name, :root .tags > li input[name=name] { color: var(--list-text); }
+:root .item .meta, :root .item small, :root .item .qty, :root .tmeta { color: var(--list-soft); }
+:root .item .tool { color: var(--list-icon); border-color: var(--list-ring); background: var(--list-field); }
+:root .item .tool.leaf, :root .item .tool.leaf:not(.on) { filter: none; opacity: 1; }
+:root .item .tool.leaf:not(.on) .lf { filter: grayscale(1) contrast(1.6); }
+html.dark:root .item .tool.leaf:not(.on) .lf { filter: grayscale(1) brightness(1.8); }
+:root .item .tool.star.on { color: #E0A100; border-color: #E0A100; background: #FFF6D6; }
+html.dark:root .item .tool.star.on { color: #FFD60A; border-color: #FFD60A; background: #3A3000; }
+:root .item input, :root .tags > li input[name=name] { color: var(--list-text); background: var(--list-field); border-color: var(--list-ring); }
+:root .item input::placeholder { color: var(--list-soft); }
+/* Tags + Team rows: built like Items rows */
+:root .nrow .ntop { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+:root .nrow .name { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--list-text); }
+:root .nrow .tool { width: 30px; height: 30px; padding: 0; border: 1px solid var(--list-ring); border-radius: 50%;
+  color: var(--list-icon); background: var(--list-field); font-size: 14px; cursor: pointer; }
+:root .nrow .tmeta { margin: 6px 0 0 20px; align-items: center; }
+:root .nrow .tacts { flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+:root .nrow .tacts a, :root .nrow .tacts .btn { font-size: 13px; }
+/* nothing pushes the page wider than the phone */
+.quick input { min-width: 0; }
+:root .nrow .tmeta > span { min-width: 0; }
+:root .nrow .tacts { flex: 1 1 auto; justify-content: flex-start; }
+/* person color picker: a small round swatch */
+.pcolor input[type=color] { width: 30px; height: 30px; padding: 0; border: 1px solid var(--list-ring); border-radius: 50%; background: none; cursor: pointer; }
+.pcolor input[type=color]::-webkit-color-swatch-wrapper { padding: 3px; }
+.pcolor input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+/* dots always visible, even white on white or black on black */
+.dot, .me::before { box-shadow: 0 0 0 1.5px var(--list-ring); }
+/* Tags tab: each tag type is a fold-open section */
+.ttype { padding: 0; }
+.ttype > summary .gname { font-size: 17px; }
+.ttype .ttbody { padding: 0 10px 10px; }
+.ttype .ttbody > form.box, .ttype .ttbody > section.box { margin-top: 10px; }
+/* − remove button: same round tool as ✎, red sign */
+.tool.minus { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--list-ring);
+  border-radius: 50%; background: var(--list-field); color: #D33B2C; font-size: 20px; font-weight: 700; line-height: 1; text-decoration: none; flex: none; }
+.ttype > summary { gap: 10px; }
+.ttype > summary .count { margin-left: auto; }
+.ntop .tool, .ntop form.one, .ntop .btn { flex: none; }
+/* Tags search box: same as the main search */
+/* ✎ and − : just the icon, no circle — crisp black on light, white on dark */
+:root .tool.bare, :root .nrow .tool.bare, :root .item .tool.bare, :root .tool.bare.minus {
+  border: 0; background: transparent; color: var(--list-icon); width: 32px; height: 32px; display: inline-grid; place-items: center; }
+:root .tool.bare svg { width: 20px; height: 20px; }
+/* Tags tab: "add a tag type" set apart (dashed), then the list of types under a small heading */
+:root .ttnew { border: 1.5px dashed var(--green); background: transparent; box-shadow: none; }
+:root .ttnew > summary { background: transparent; color: var(--green); }
+html.dark:root .ttnew { border-color: #8E8E93; }
+html.dark:root .ttnew > summary { color: var(--ink); }
+.ttlabel { margin: 18px 4px 6px; font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--soft); }
+/* clear gap between "＋ Add a tag type" and the list of types */
+:root .ttnew { margin-bottom: 26px; }
+/* search boxes: same width as the rows below them, on every tab */
+form.box.search { padding-left: 0; padding-right: 0; }
+form.box.search .quick { width: 100%; }
+/* a bit of space between search and "＋ Add a tag type" */
+:root .ttnew { margin-top: 18px; }
+
+/* ============ 17. ONE input box everywhere (search, add tag, add person, bought extra…) ============ */
+:root form.box:has(> .quick), :root form.box:has(> .hint + .quick) {
+  padding: 10px 0; border: 0; background: transparent; box-shadow: none; }
+:root form.box > .hint { margin: 0 4px 8px; }
+:root .quick { gap: 8px; align-items: center; }
+:root .quick input:not([type=hidden]) {
+  height: 50px; padding: 0 16px 0 44px; font-size: 17px; font-weight: 500; color: var(--list-text);
+  border: 2px solid var(--green); border-radius: 999px; background-color: var(--list-field);
+  background-repeat: no-repeat; background-position: 15px center; background-size: 20px;
+  box-shadow: 0 4px 14px rgba(27, 94, 63, .16); }
+/* add boxes: ＋ icon */
+:root form.box:not(.search) .quick input:not([type=hidden]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5E3F' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+/* search boxes: 🔍 icon */
+:root form.box.search .quick input:not([type=hidden]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5E3F' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E"); }
+/* small side inputs (qty, icon): same pill, no icon, narrow */
+:root .quick input.qtyin, :root .quick input[name=quantity], :root .quick input[name=icon] {
+  flex: 0 0 76px; width: 76px; padding: 0 10px; text-align: center; background-image: none !important; }
+:root .quick input:focus { outline: none; box-shadow: 0 0 0 4px rgba(27, 94, 63, .2), 0 4px 14px rgba(27, 94, 63, .16); }
+:root .quick .btn.go { flex: none; height: 50px; min-width: 64px; padding: 0 20px; border-radius: 999px; font-size: 16px; font-weight: 700; }
+:root .quick .mic { flex: none; width: 50px; height: 50px; padding: 0; border: 2px solid var(--green); border-radius: 50%; background: var(--list-field); }
+html.dark:root .quick input:not([type=hidden]) { border-color: #636366; box-shadow: none; }
+html.dark:root form.box:not(.search) .quick input:not([type=hidden]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ECECEE' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+html.dark:root form.box.search .quick input:not([type=hidden]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ECECEE' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E"); }
+html.dark:root .quick .mic { border-color: #636366; }
+:root form.box:not(.search) .quick input:not([type=hidden]):not(.qtyin):not([name=quantity]):not([name=icon]),
+:root form.box.search .quick input:not([type=hidden]) { padding: 0 16px 0 44px; height: 50px; border-radius: 999px; }
+:root form.box > .quick + .hint { margin: 8px 6px 0; }
+/* priority dots: 🔴 urgent (today/late), 🟡 soon (within 3 days) — same in both themes */
+.pri.p1, html.dark .pri.p1 { background: #D93025; }
+.pri.p2, html.dark .pri.p2 { background: #E0A100; }
+.needby.soon { color: #B07D00; }
+html.dark .needby.soon { color: #FFD60A; }
+.favbar .favshow { color: #8A6400; border-color: #E0A100; background: #fff; white-space: nowrap; }
+html.dark .favbar .favshow { color: #FFD60A; border-color: #FFD60A; background: transparent; }
+
+/* 18. Todo row ✕ / ✓ — small thin grey rings with clear grey marks (both themes).
+   Tap: the ring fills (✓ green, ✕ grey), the row fades, then it leaves Todo. */
+:root .item .quickneed .act { width: 32px; height: 32px; font-size: 18px; font-weight: 700; line-height: 1;
+  color: var(--list-ring); background: transparent; border: 1.5px solid var(--list-ring);
+  transition: background .15s, color .15s, border-color .15s; }
+:root .item .quickneed .act.done:hover::after { content: none; }
+:root .item .quickneed .act.done.hit { color: #fff; background: var(--green); border-color: var(--green); }
+:root .item .quickneed .act.cancel.hit { color: var(--list-row); background: var(--list-soft); border-color: var(--list-soft); }
+.item.leaving { opacity: .35; transition: opacity .5s .2s; }
+
+/* icons inside input pills: one icon, never tiled */
+html:root .quick input:not([type=hidden]) { background-repeat: no-repeat; background-position: 15px center; background-size: 20px; }
+/* Store / Category on the item page: one dropdown, full width */
+.ticks:has(> select.pickone) { display: block; }
+select.pickone { width: 100%; }
+/* item page: compact form */
+.edit.slim .namerow { display: flex; align-items: flex-end; gap: 10px; }
+.edit.slim .namerow > label:first-child { flex: 1; }
+.edit.slim .namerow .check { flex: none; font-size: 22px; padding-bottom: 10px; }
+.edit.slim .pickcell select { width: 100%; }
+.edit.slim .pickcell .newtag { display: none; margin-top: 6px; }
+.edit.slim .pickcell:has(option[value="__new"]:checked) .newtag { display: block; }
+.edit.slim .ticks + .newtag { margin-top: 6px; max-width: 260px; }
+.edit.slim .todomore { margin-top: 10px; border-top: 1px solid var(--list-line); padding-top: 10px; }
+.edit.slim .todomore > summary { cursor: pointer; font-weight: 700; font-size: 17px; padding: 6px 0; color: var(--list-text); }
+.edit.slim .todomore > summary small { font-weight: 400; color: var(--list-soft); }
+/* Items: the quick box under a tapped row */
+li.qrow { list-style: none; padding: 10px 14px 14px; background: var(--list-head); border-bottom: 1px solid var(--list-line); }
+li.qrow .two label { display: block; font-size: 14px; color: var(--list-soft); }
+li.qrow select { width: 100%; margin-top: 4px; }
+li.qrow .qacts { display: flex; gap: 8px; margin-top: 10px; }
+/* item page: tag types as segment buttons; only the picked type's Current / New shows */
+.tagpick { margin: 12px 0; }
+.ttabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ttabs input { position: absolute; opacity: 0; }
+.ttabs span { display: inline-block; padding: 7px 14px; font-size: 15px; border-radius: 999px; cursor: pointer;
+  color: var(--list-text); background: var(--list-field); border: 1.5px solid var(--list-ring); }
+.ttabs input:checked + span { color: #fff; background: var(--green); border-color: var(--green); font-weight: 700; }
+.tpanel { display: none; padding: 12px; border-radius: 12px; background: var(--list-head); border: 1px solid var(--list-line); }
+.tpanel .tnow { margin-bottom: 10px; color: var(--list-text); }
+.tpanel .tnow i { color: var(--list-soft); }
+.tpanel select { width: 100%; margin-top: 4px; }
+.tpanel input[name^=new_] { width: 100%; margin-top: 8px; }
+li.qrow .one label { display: block; font-size: 14px; color: var(--list-soft); }
+li.qrow { padding: 8px 14px; }
+li.qrow select { margin-top: 0; }
+/* Items rows: Name [qty]   …   ＋ ★
+               tags below                */
+:root .item.cat { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "name qty . act" "sub sub sub act";
+  align-items: center; column-gap: 10px; padding: 8px 8px 8px 12px; }
+:root .item.cat .main { display: contents; }
+:root .item.cat .name { grid-area: name; min-width: 0; }
+:root .item.cat .sub { grid-area: sub; margin-top: 3px; }
+:root .item.cat > input[name=quantity] { grid-area: qty; width: 72px; height: 32px; padding: 0 8px; font-size: 14px; text-align: center;
+  border-radius: 10px; border: 1.5px solid var(--list-ring); background: var(--list-field); color: var(--list-text); }
+:root .item.cat .rowacts { grid-area: act; display: flex; align-items: center; gap: 8px; }
+:root .item.cat > input[name=quantity] { height: 28px; width: 64px; } :root .item.cat .sub { margin-top: 2px; }
+/* Items rows: ＋ and ☆ as plain big icons — no circles */
+html:root .item.cat .rowacts .act, html:root .item.cat .rowacts .tool {
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--list-icon); font-size: 30px; font-weight: 400; line-height: 1; }
+html:root .item.cat .rowacts .tool.star.on { color: #F5B700; }
+/* ＋ tapped: green ✓ + green row; after reload the row glows green once */
+html:root .item.cat .rowacts .act.need.hit { color: #fff; background: var(--green); border-radius: 50%; font-size: 24px; }
+.item.added { background: color-mix(in srgb, var(--green) 22%, var(--list-row)) !important; transition: background .2s; }
+@keyframes justadded { from { background: color-mix(in srgb, var(--green) 30%, var(--list-row)); } to { background: var(--list-row); } }
+.item:target { animation: justadded 2.2s ease-out; }
+/* Items: on Todo already = filled green ✓ (same size as ＋) */
+html:root .item.cat .rowacts .act.ontodo { width: 36px; height: 36px; margin: 2px; color: #fff; background: var(--green);
+  border-radius: 50%; font-size: 22px; font-weight: 700; }
+/* on Todo = the ＋ turns green (like ★ turns yellow) — no circle, no box */
+html:root .item.cat .rowacts .act.ontodo { width: 40px; height: 40px; margin: 0; background: transparent; border-radius: 0;
+  font-size: 30px; font-weight: 900; color: #1F9D55; }
+html.dark:root .item.cat .rowacts .act.ontodo { color: #34D27B; }
+html:root .item.cat .rowacts .tool.star, html:root .item.cat .rowacts .tool.star.on { background: transparent; border: 0; box-shadow: none; }
+/* Todo ✕ / ✓: the mark fills its circle */
+:root .item .quickneed .act.cancel, :root .item .quickneed .act.done { width: 36px; height: 36px; font-size: 26px; font-weight: 800; }
+/* Todo ✕ / ✓: big plain marks, no circles (like ★). Tap: ✓ turns green, ✕ turns red, then it goes. */
+html:root .item .quickneed .act.cancel, html:root .item .quickneed .act.done {
+  width: 40px; height: 40px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 30px; font-weight: 800; color: var(--list-ring); }
+html:root .item .quickneed .act.done.hit { color: #1F9D55; background: transparent; }
+html.dark:root .item .quickneed .act.done.hit { color: #34D27B; }
+html:root .item .quickneed .act.cancel.hit { color: #D93025; background: transparent; }
+/* Done rows = the same row look as every other list (same name font, same row color) */
+html:root .gotrow { background: var(--list-row); }
+html:root .gotrow .name { font-weight: 600; color: var(--list-text); }
+/* the bought ✓: big mark filling its circle */
+html:root .gotrow .act.checked { width: 36px; height: 36px; font-size: 26px; font-weight: 800; border-width: 0;
+  color: #fff; background: #1F9D55; }
+/* ↩ Back in cart: normal-size button, big ↩ */
+html:root .gotrow .btn.mini { height: 36px; padding: 0 14px; font-size: 15px; font-weight: 600; border-radius: 10px; }
+html:root .gotrow .btn.hit { color: #fff; background: #1F9D55; border-color: #1F9D55; }
+/* ONE size + weight for every row mark: ＋ ✓ ✕ ☆ (Items and Todo) */
+html:root .item .rowacts .act, html:root .item .rowacts .tool,
+html:root .item .quickneed .act.cancel, html:root .item .quickneed .act.done {
+  width: 40px; height: 40px; font-size: 30px; font-weight: 700; line-height: 1; }
+svg.mk { display: block; width: 26px; height: 26px; }
+html:root .gotrow .act.checked svg.mk { width: 22px; height: 22px; }
+html:root .item svg.mk { width: 30px; height: 30px; } html:root .gotrow .act.checked svg.mk { width: 22px; height: 22px; }
+html:root .ttabs input:checked + span { color: #fff; background: var(--green); border-color: var(--green); }
+html:root .ttabs input:checked + span { color: #fff; background: #1B5E3F; border-color: #1B5E3F; }
+/* ⓘ notes */
+.item .info { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 2px; font-size: 19px; font-weight: 400;
+  color: #3B82F6; cursor: pointer; vertical-align: middle; }
+html.dark .item .info { color: #6FB3FF; }
+.item .notebox { display: block; margin: 4px 0 2px; padding: 6px 10px; font-size: 15px; font-weight: 500; border-radius: 8px;
+  color: var(--list-text); background: var(--list-head); border-left: 3px solid #3B82F6; }
+:root .item.cat .notebox { grid-column: 1 / 4; }
+:root .item.cat { grid-template-areas: "name qty . act" "note note note act" "sub sub sub act"; }
+:root .item.cat .notebox { grid-area: note; grid-column: auto; }
+.deltype { margin: 14px 0 4px; text-align: right; } .deltype .btn.danger { color: #D93025; }
+/* ⏳ while a tab you came back to is updating */
+#hourglass { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 99; padding: 6px 12px; font-size: 18px;
+  border-radius: 999px; background: var(--list-head); border: 1px solid var(--list-line); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+
+/* ===== ONE button language (both themes) =====
+   ACTION      = solid green, white text, square-ish corners (10px)   → Save, Got it, Add, Add all
+   SECONDARY   = outline only, same shape                            → I'll do it, Not needed, Back in cart
+   CHOICE      = pill; the chosen one is a white pill, no hand cursor → Store/Category/Project/Event, Group by
+   INPUT       = dark box, thin border (you type)                     */
+html:root:root .btn { border-radius: 10px; cursor: pointer; }
+html:root:root .btn.go, html:root:root .btn.mini.go {
+  color: #fff; background: #1F7A4D; border: 1.5px solid #1F7A4D; font-weight: 700; }
+html:root:root .btn.go:hover { background: #1B6B44; }
+html:root:root .btn.ghost, html:root:root .btn.mini:not(.go) {
+  color: var(--list-text); background: transparent; border: 1.5px solid var(--list-ring); }
+html:root:root .btn.red, html:root:root .btn.danger { color: #E5484D; border-color: #E5484D; }
+html:root:root .btn.go.red { color: #fff; background: #D93025; border-color: #D93025; }
+/* choices: chosen = white pill (dark) / black pill (light), not clickable-looking */
+html:root:root .ttabs span { border-radius: 999px; cursor: pointer; }
+html:root:root .ttabs input:checked + span { color: var(--list-row); background: var(--list-text); border-color: var(--list-text); cursor: default; }
+/* tag types = LEFT-side tabs; the chosen tab's Current/New sits on the right */
+html:root:root .tagpick { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+html:root:root .ttabs { grid-column: 1; grid-row: 1; flex-direction: column; flex-wrap: nowrap; gap: 6px; margin: 0; }
+html:root:root .ttabs label { display: block; }
+html:root:root .ttabs span { display: block; padding: 9px 12px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
+html:root:root .tpanel { grid-column: 2; grid-row: 1; }
+/* SECONDARY action = light green (still clearly an action; main action = solid green) */
+html:root:root .btn.ghost:not(.red):not(.danger), html:root:root .btn.mini:not(.go):not(.red):not(.danger) {
+  color: #1F7A4D; background: #E3F3EA; border: 1.5px solid #7CC49E; }
+html.dark:root:root .btn.ghost:not(.red):not(.danger), html.dark:root:root .btn.mini:not(.go):not(.red):not(.danger) {
+  color: #8FE0B2; background: #173B2A; border: 1.5px solid #2F7A54; }
+/* Save before anything changed = green outline, no fill */
+html:root:root .btn.go.idle { color: #1F7A4D; background: transparent; border: 1.5px solid #1F7A4D; }
+html.dark:root:root .btn.go.idle { color: #5FD08F; background: transparent; border: 1.5px solid #2F9E63; }
+/* idle Save: text = normal text color (black in light, white in dark); only the outline is green */
+html:root:root .btn.go.idle, html.dark:root:root .btn.go.idle { color: var(--list-text); }
+html:root:root .btn.go.idle, html.dark:root:root .btn.go.idle { border-width: 2.5px; font-weight: 700; padding-left: 22px; padding-right: 22px; }
+/* left tabs JOINED to their card: the chosen tab is the same color as the card and runs into it */
+html:root:root .tagpick { gap: 0; }
+html:root:root .ttabs { gap: 2px; padding-top: 8px; }
+html:root:root .ttabs span { padding: 10px 16px; border-radius: 10px 0 0 10px; border: 1px solid transparent; border-right: 0;
+  background: transparent; color: var(--list-soft); font-weight: 500; }
+html:root:root .ttabs input:checked + span { position: relative; z-index: 1; margin-right: -1px; color: var(--list-text); font-weight: 700;
+  background: var(--list-head); border-color: var(--list-line); }
+html:root:root .tpanel { border-radius: 0 12px 12px 12px; border: 1px solid var(--list-line); background: var(--list-head); min-height: 100%; }
+html:root:root .ttabs { padding-top: 0; } html:root:root .tpanel { border-top-left-radius: 0; }
+.metarow { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .metarow .added { text-align: right; }
+/* SECONDARY buttons = exactly like idle Save: green outline, no fill, normal text color */
+html:root:root .btn.ghost:not(.red):not(.danger), html:root:root .btn.mini:not(.go):not(.red):not(.danger),
+html.dark:root:root .btn.ghost:not(.red):not(.danger), html.dark:root:root .btn.mini:not(.go):not(.red):not(.danger) {
+  color: var(--list-text); background: transparent; border: 2.5px solid #1F7A4D; font-weight: 700; }
+html.dark:root:root .btn.ghost:not(.red):not(.danger), html.dark:root:root .btn.mini:not(.go):not(.red):not(.danger),
+html.dark:root:root .btn.go.idle { border-color: #2F9E63; }
+/* EVERY button: green outline, no fill, normal text. (Only exception: Save after a change = solid green.) */
+html:root:root .btn:not(.red):not(.danger), html.dark:root:root .btn:not(.red):not(.danger) {
+  color: var(--list-text); background: transparent; border: 2.5px solid #1F7A4D; font-weight: 700; }
+html.dark:root:root .btn:not(.red):not(.danger) { border-color: #2F9E63; }
+html:root:root form.edit .btn.go:not(.idle), html.dark:root:root form.edit .btn.go:not(.idle) {
+  color: #fff; background: #1F7A4D; border-color: #1F7A4D; }
+html:root:root .quick .mic { border-radius: 50%; }
+/* left tabs: every tab is a visible box; the chosen one joins the card; card corners follow the chosen tab */
+html:root:root .tagpick { align-items: stretch; }
+html:root:root .ttabs { gap: 6px; }
+html:root:root .ttabs span { background: var(--list-field); border: 1px solid var(--list-line); border-right: 0; color: var(--list-soft); margin-right: 8px; }
+html:root:root .ttabs input:checked + span { background: var(--list-head); color: var(--list-text); margin-right: -1px; }
+html:root:root .tpanel { align-self: stretch; border-radius: 12px; }
+html:root:root .tagpick:has(.ttabs label:first-child input:checked) .tpanel { border-top-left-radius: 0; }
+html:root:root .tagpick:has(.ttabs label:last-child input:checked) .tpanel { border-bottom-left-radius: 0; }
+.ititle { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .ititle h2 { margin: 0; }
+/* chosen tab + its card = one shape with a GREEN outline; other tabs grey */
+html:root:root .ttabs input:checked + span { border: 2px solid #1F7A4D; border-right: 0; margin-right: -2px; }
+html:root:root .tpanel { border: 2px solid #1F7A4D; }
+html.dark:root:root .ttabs input:checked + span, html.dark:root:root .tpanel { border-color: #2F9E63; }
+html.dark:root:root .ttabs input:checked + span { border-right: 0; }
+/* Save = same as every button (green outline), no exception */
+html:root:root form.edit .btn.go:not(.idle), html.dark:root:root form.edit .btn.go:not(.idle) {
+  color: var(--list-text); background: transparent; border: 2.5px solid #1F7A4D; }
+html.dark:root:root form.edit .btn.go { border-color: #2F9E63; }
+/* TAB SELECTION (option 2): chosen tab + card = white outline (dark) / black (light); other tabs = grey boxes. Green stays for buttons only. */
+html:root:root .ttabs span { background: #F2F2F7; color: #6C6C70; border: 1px solid #D1D1D6; border-radius: 10px; margin-right: 8px; font-weight: 500; }
+html:root:root .ttabs input:checked + span { background: var(--list-row); color: #000; font-weight: 700;
+  border: 2px solid #000; border-right: 2px solid var(--list-row); border-radius: 10px 0 0 10px; margin-right: -2px; position: relative; z-index: 2; }
+html:root:root .tpanel { background: var(--list-row); border: 2px solid #000; }
+html.dark:root:root .ttabs span { background: transparent; color: #8E8E93; border-color: #3A3A3C; }
+html.dark:root:root .ttabs input:checked + span { background: #1C1C1E; color: #FFF; border-color: #FFF; border-right-color: #1C1C1E; }
+html.dark:root:root .tpanel { background: #1C1C1E; border-color: #FFF; }
+html.dark:root:root .tpanel select, html.dark:root:root .tpanel input { background: #2C2C2E; }
+html:root:root .tpanel select, html:root:root .tpanel input { background: #F2F2F7; }
+html.dark:root:root .ttabs input:checked + span, html.dark:root:root .tpanel { border-color: #8E8E93; } html.dark:root:root .ttabs input:checked + span { border-right-color: #1C1C1E; }
+html:root:root .ttabs input:checked + span, html:root:root .tpanel { border-color: #8E8E93; } html:root:root .ttabs input:checked + span { border-right-color: var(--list-row); } html.dark:root:root .ttabs input:checked + span { border-right-color: #1C1C1E; }
+/* tag card: two lines, each with its instruction on the left */
+html:root:root .tpanel .trow { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin-top: 8px; }
+html:root:root .tpanel .trow > span { font-size: 14px; color: var(--list-soft); }
+html:root:root .tpanel .trow select, html:root:root .tpanel .trow input { width: 100%; margin: 0; }
+html:root:root .tagpick { grid-template-columns: 112px 1fr; } html:root:root .ttabs { width: 112px; } html:root:root .ttabs span { overflow: hidden; text-overflow: ellipsis; }
+/* one-line fields (label left, box right) — same as the tag card's Pick / or type */
+html:root:root form.edit > .trow { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin: 0 0 8px; }
+html:root:root form.edit > .trow > span { font-size: 14px; color: var(--list-soft); }
+html:root:root form.edit > .trow input { width: 100%; margin: 0; }
+/* card titles sit ON the top border (half in, half out), near the left */
+html:root:root .box.ihead, html:root:root form.box.edit { position: relative; overflow: visible; margin-top: 26px; --boxbg: var(--card); }
+html:root:root .box.ihead.needed { --boxbg: var(--amber); }
+html:root:root .legend { position: absolute; top: 0; left: 14px; transform: translateY(-50%); margin: 0; padding: 0 8px;
+  line-height: 1.3; background: linear-gradient(to bottom, var(--page) 50%, var(--boxbg) 50%); border-radius: 6px; }
+html:root:root h2.legend { font-size: 22px; }
+html:root:root h3.legend { font-size: 17px; }
+html:root:root .ititle { justify-content: flex-end; min-height: 34px; }
+html:root:root form.box.edit { padding-top: 18px; }
+html:root:root .box.hist { position: relative; overflow: visible; margin-top: 26px; padding-top: 18px; --boxbg: var(--card); }
+/* Delete sits ON the top border, at the right (like the title on the left) */
+html:root:root .ihead .legend-r { position: absolute; top: 0; right: 14px; transform: translateY(-50%); margin: 0;
+  background: linear-gradient(to bottom, var(--page) 50%, var(--boxbg) 50%); padding: 3px 10px; font-size: 13px; }
+html:root:root .ititle { min-height: 10px; }
+/* Notes: no label, full width, 3 lines */
+html:root:root form.edit > .notesbox { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; min-height: 0; height: 52px; resize: vertical; font: inherit; }
+/* Delete = bare trash can on the border, no box */
+html:root:root .ihead .legend-r.trash { border: 0; padding: 0 8px; font-size: 22px; line-height: 1; text-decoration: none; min-height: 0; box-shadow: none; }
+/* Hide + delete: two bare icons on the right border */
+html:root:root .ihead .legend-r.trash { display: flex; gap: 6px; }
+html:root:root .ihead .legend-r.trash .ico { text-decoration: none; padding: 0 4px; }
+html:root:root .ihead .legend-r.trash { align-items: center; }
+html:root:root .ihead .legend-r.trash svg.eye { width: 24px; height: 24px; color: var(--list-soft); display: block; }
+/* On Todo: label left of its box, two per line */
+html:root:root form.edit .two.inl { gap: 10px; margin-bottom: 8px; }
+html:root:root form.edit .two.inl > label { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; }
+html:root:root form.edit .two.inl > label > span { font-size: 14px; color: var(--list-soft); white-space: nowrap; }
+html:root:root form.edit .two.inl > label > select, html:root:root form.edit .two.inl > label > input { flex: 1; min-width: 0; width: auto; margin: 0; }
+html:root:root form.edit > input.notesbox { height: auto; min-height: 0; }
+/* Group by = top tabs, same look as the tag-type tabs: grey boxes, the chosen one outlined and open at the bottom */
+html:root:root .gtabs { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid #8E8E93; padding: 0 2px; margin-bottom: 10px; }
+html:root:root .gtabs > span { font-size: 13px; color: var(--list-soft); padding: 0 4px 9px 2px; white-space: nowrap; }
+html:root:root .gtabs a { padding: 8px 14px; font-size: 15px; white-space: nowrap; text-decoration: none; color: var(--list-soft);
+  background: var(--list-field); border: 1px solid var(--list-line); border-bottom: 0; border-radius: 10px 10px 0 0; }
+html:root:root .gtabs a.on { color: var(--list-text); font-weight: 700; background: var(--list-head); border-color: #8E8E93;
+  position: relative; margin-bottom: -1px; padding-bottom: 9px; }
+/* Select = a square tick box with a green border; ticked = select mode on */
+html:root:root .frow { justify-content: flex-start; align-items: center; margin-bottom: 8px; }
+html:root:root .selbox { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--list-text); text-decoration: none; }
+html:root:root .selbox i { width: 22px; height: 22px; box-sizing: border-box; border: 2.5px solid #1F7A4D; border-radius: 5px;
+  display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 15px; line-height: 1; color: #fff; }
+html.dark:root:root .selbox i { border-color: #2F9E63; }
+html:root:root .selbox.on i { background: #1F7A4D; } html.dark:root:root .selbox.on i { background: #2F9E63; }
+/* when on, Select sits on the Apply panel's top border, like the item title */
+html:root:root form.box.bulk { position: relative; overflow: visible; margin-top: 22px; padding-top: 22px; }
+html:root:root form.box.bulk > .selbox.legend { position: absolute; top: 0; left: 14px; transform: translateY(-50%); margin: 0;
+  padding: 0 8px; background: linear-gradient(to bottom, var(--page) 50%, var(--boxbg) 50%); }
+html:root:root .selwrap { position: relative; margin-top: 22px; }
+html:root:root .selwrap > .box { margin-top: 0; padding-top: 0; }
+html:root:root .selwrap > .selbox.legend { position: absolute; top: 0; left: 14px; transform: translateY(-50%); z-index: 2;
+  padding: 0 8px; background: linear-gradient(to bottom, var(--page) 50%, var(--list-head) 50%); }
+html:root:root .frow:empty { display: none; }
+html:root:root .selwrap > .box { padding-top: 14px; background: var(--list-head); }
+html:root:root .selwrap > .selbox.legend { font-size: 14px; }
+/* Select stays on its own line; space before the Apply panel */
+html:root:root form.box.bulk { margin-top: 12px; padding-top: 14px; }
+html:root:root .frow { margin: 4px 0 10px; }
+/* category tick box (select mode): same size as the row tick boxes, at the left of the header */
+html:root:root summary .gpick { width: 22px; height: 22px; margin: 0 4px 0 0; flex: none; accent-color: #1F7A4D; }
+html.dark:root:root summary .gpick { accent-color: #2F9E63; }
+/* Tags under an item: all one plain grey, no per-tag colors */
+html:root:root .chips .chip, html.dark:root:root .chips .chip { border-color: #8E8E93; background: transparent; color: var(--list-text); }
+/* tags = light blue outline (green means action) */
+html:root:root .chips .chip, html.dark:root:root .chips .chip { border-color: #64B5F6; }
+/* who added it: just the letter in a plain grey circle, no person color */
+html:root:root .by, html.dark:root:root .by { border: 1.5px solid #8E8E93; color: var(--list-text); background: transparent; }
+/* no tag colors anywhere in the lists: group headers have no colored dot */
+html:root:root details.grp > summary .dot { display: none; }
+/* Group name ON the card's top border at the left, count (and 🛒) on the border at the right — like the item page */
+html:root:root details.box.grp { position: relative; overflow: visible; margin-top: 26px; padding-top: 6px; }
+html:root:root details.box.grp:not([open]) { padding-top: 14px; }
+html:root:root details.box.grp > summary { position: absolute; top: 0; left: 10px; right: 10px; transform: translateY(-50%);
+  padding: 0; background: transparent !important; border: 0; gap: 0; font-size: 16px; }
+html:root:root details.box.grp > summary::before { display: none; }
+html:root:root details.box.grp > summary > * { background: linear-gradient(to bottom, var(--page) 50%, var(--list-row) 50%); }
+html:root:root details.box.grp > summary .gname { padding: 2px 8px; }
+html:root:root details.box.grp > summary .count { margin-left: auto; padding: 2px 8px; border-radius: 0; color: var(--list-soft); font-size: 14px; }
+html:root:root details.box.grp > summary .gshop { padding: 0 6px 0 0; text-decoration: none; }
+html:root:root details.box.grp > summary .gpick { margin: 0; padding: 0 4px; }
+html:root:root details.box.grp { border: 1px solid var(--list-line); padding-top: 16px; }
+html:root:root details.box.grp > summary .gname, html:root:root details.box.grp > summary .count { line-height: 1.3; }
+html:root:root details.box.grp { border-color: #C7C7CC; }
+html.dark:root:root details.box.grp { border-color: #48484A; }
+html:root:root details.box.grp > summary .gname { flex: none; }
+html:root:root details.box.grp { background: var(--list-row); padding-top: 12px; }
+/* the count on the border: a number in a small circle */
+html:root:root details.box.grp > summary .count { margin-left: auto; padding: 0; min-width: 24px; height: 24px; box-sizing: border-box;
+  display: inline-grid; place-items: center; border: 1.5px solid #8E8E93; border-radius: 999px; font-size: 13px; color: var(--list-text);
+  background: var(--list-row); padding: 0 6px; }
+html:root:root details.box.grp > summary { right: 14px; }
+html:root:root details.box.grp > summary .gshop { padding: 0 4px; margin-left: 6px; font-size: 18px; line-height: 1; text-decoration: none; }
+/* ONE size for every border title (Details, History, group names) */
+html:root:root h3.legend, html:root:root details.box.grp > summary .gname { font-size: 18px; font-weight: 700; }
+/* a collapsed group = a short card with its name on the border (not a squashed strip) */
+html:root:root details.box.grp:not([open]) { height: 30px; padding: 0; box-sizing: border-box; }
+/* collapsed group: a plain one-line card, name and count inside it */
+html:root:root details.box.grp:not([open]) { height: auto; padding: 0; margin-top: 10px; }
+html:root:root details.box.grp:not([open]) > summary { position: static; transform: none; padding: 10px 12px; }
+html:root:root details.box.grp:not([open]) > summary > * { background: none; }
+html:root:root details.box.grp:not([open]) > summary .count { background: none; }
+/* Add a tag type: ONE line — label, box, 🎤, Add */
+html:root:root form.ttadd { background: transparent; border: 0; padding: 0; margin: 14px 0; box-shadow: none; }
+html:root:root form.ttadd .quick { align-items: center; gap: 8px; }
+html:root:root form.ttadd .qlabel { font-weight: 700; white-space: nowrap; color: var(--list-text); }
+/* the password box is not an "add" box: no ＋ */
+:root:root .quick input[type=password] { background-image: none !important; padding-left: 16px; }
+/* "or type a new …" makes something NEW: same ＋ as every add box */
+html:root:root .tpanel input[name^=new_] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5E3F' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 10px center; background-size: 16px; padding-left: 34px; }
+html.dark:root:root .tpanel input[name^=new_] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ECECEE' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+

@@ -1028,12 +1028,8 @@ def tags_page(req, data):
     deltype = req.q1("deltype")
     body = [quick_box("/tags", "find", "Find a tag or tag type… Costco, Event", "", method="get",
                       cls="search tagfind", attrs=" data-tagfind")
-            + '<details class="box grp ttype ttnew" data-k="tagtype:new"><summary><span class="gname">＋ Add a tag type</span>'
-            '</summary><div class="ttbody">'
-            + quick_box("/tagtypes/new", "name", "New tag type, e.g. Place", "Add", back=back, maxlength=30,
-                        hint="For example Place (Home, Office, Car) or Event (Diwali, Birthday).",
-                        before=small_input("icon", "📍", "Icon", 4))
-            + '</div></details>']
+            + quick_box("/tagtypes/new", "name", "e.g. Place", "Add", back=back, maxlength=30, cls="ttadd",
+                        before='<span class="qlabel">Tag type:</span>')]
     counts = {}
     for tg in data["tags"]:
         counts[tg["kind"]] = counts.get(tg["kind"], 0) + 1
@@ -1053,7 +1049,7 @@ def tags_page(req, data):
                      f'{btn_link("/people", "Manage team →", "btn ghost mini")}')
             n = len(data["people"])
         else:
-            inner = (new(t["key"], f'＋ New {t["name"].lower()}' + (f': {t["example"]}' if t["example"] else ""))
+            inner = (new(t["key"], f'New {t["name"].lower()}' + (f': {t["example"]}' if t["example"] else ""))
                      + named_list(h(t["hint"]) or f'Your {h(t["plural"].lower())}.', section(t["key"]),
                                   f'No {h(t["plural"].lower())} yet.'))
             n = counts.get(t["key"], 0)
@@ -1088,8 +1084,7 @@ def people_page(req, data):
             "<b>Who are you?</b> Tap “This is me” next to your name (once per phone), "
             "so everyone sees who asked and who got it.")
     body = (quick_box("/people/new", "name", "Add a person: Papa, Mom…", "Add", back=back)
-            + named_list(hint, "".join(out), "Nobody yet. Add your team above.")
-            + '<p class="center"><a href="/export.json">⬇ Download a backup (JSON)</a></p>')
+            + named_list(hint, "".join(out), "Nobody yet. Add your team above."))
     return page(req, data, "Team", body, "people")
 
 

@@ -788,34 +788,44 @@ html:root:root .by, html.dark:root:root .by { border: 1.5px solid #8E8E93; color
 /* no tag colors anywhere in the lists: group headers have no colored dot */
 html:root:root details.grp > summary .dot { display: none; }
 /* Group name ON the card's top border at the left, count (and 🛒) on the border at the right — like the item page */
-html:root:root details.box.grp:not(.ttype) { position: relative; overflow: visible; margin-top: 26px; padding-top: 6px; }
-html:root:root details.box.grp:not(.ttype):not([open]) { padding-top: 14px; }
-html:root:root details.box.grp:not(.ttype) > summary { position: absolute; top: 0; left: 10px; right: 10px; transform: translateY(-50%);
+html:root:root details.box.grp { position: relative; overflow: visible; margin-top: 26px; padding-top: 6px; }
+html:root:root details.box.grp:not([open]) { padding-top: 14px; }
+html:root:root details.box.grp > summary { position: absolute; top: 0; left: 10px; right: 10px; transform: translateY(-50%);
   padding: 0; background: transparent !important; border: 0; gap: 0; font-size: 16px; }
-html:root:root details.box.grp:not(.ttype) > summary::before { display: none; }
-html:root:root details.box.grp:not(.ttype) > summary > * { background: linear-gradient(to bottom, var(--page) 50%, var(--list-row) 50%); }
-html:root:root details.box.grp:not(.ttype) > summary .gname { padding: 2px 8px; }
-html:root:root details.box.grp:not(.ttype) > summary .count { margin-left: auto; padding: 2px 8px; border-radius: 0; color: var(--list-soft); font-size: 14px; }
-html:root:root details.box.grp:not(.ttype) > summary .gshop { padding: 0 6px 0 0; text-decoration: none; }
-html:root:root details.box.grp:not(.ttype) > summary .gpick { margin: 0; padding: 0 4px; }
-html:root:root details.box.grp:not(.ttype) { border: 1px solid var(--list-line); padding-top: 16px; }
-html:root:root details.box.grp:not(.ttype) > summary .gname, html:root:root details.box.grp:not(.ttype) > summary .count { line-height: 1.3; }
-html:root:root details.box.grp:not(.ttype) { border-color: #C7C7CC; }
-html.dark:root:root details.box.grp:not(.ttype) { border-color: #48484A; }
-html:root:root details.box.grp:not(.ttype) > summary .gname { flex: none; }
-html:root:root details.box.grp:not(.ttype) { background: var(--list-row); padding-top: 12px; }
+html:root:root details.box.grp > summary::before { display: none; }
+html:root:root details.box.grp > summary > * { background: linear-gradient(to bottom, var(--page) 50%, var(--list-row) 50%); }
+html:root:root details.box.grp > summary .gname { padding: 2px 8px; }
+html:root:root details.box.grp > summary .count { margin-left: auto; padding: 2px 8px; border-radius: 0; color: var(--list-soft); font-size: 14px; }
+html:root:root details.box.grp > summary .gshop { padding: 0 6px 0 0; text-decoration: none; }
+html:root:root details.box.grp > summary .gpick { margin: 0; padding: 0 4px; }
+html:root:root details.box.grp { border: 1px solid var(--list-line); padding-top: 16px; }
+html:root:root details.box.grp > summary .gname, html:root:root details.box.grp > summary .count { line-height: 1.3; }
+html:root:root details.box.grp { border-color: #C7C7CC; }
+html.dark:root:root details.box.grp { border-color: #48484A; }
+html:root:root details.box.grp > summary .gname { flex: none; }
+html:root:root details.box.grp { background: var(--list-row); padding-top: 12px; }
 /* the count on the border: a number in a small circle */
-html:root:root details.box.grp:not(.ttype) > summary .count { margin-left: auto; padding: 0; min-width: 24px; height: 24px; box-sizing: border-box;
+html:root:root details.box.grp > summary .count { margin-left: auto; padding: 0; min-width: 24px; height: 24px; box-sizing: border-box;
   display: inline-grid; place-items: center; border: 1.5px solid #8E8E93; border-radius: 999px; font-size: 13px; color: var(--list-text);
   background: var(--list-row); padding: 0 6px; }
-html:root:root details.box.grp:not(.ttype) > summary { right: 14px; }
-html:root:root details.box.grp:not(.ttype) > summary .gshop { padding: 0 4px; margin-left: 6px; font-size: 18px; line-height: 1; text-decoration: none; }
+html:root:root details.box.grp > summary { right: 14px; }
+html:root:root details.box.grp > summary .gshop { padding: 0 4px; margin-left: 6px; font-size: 18px; line-height: 1; text-decoration: none; }
 /* ONE size for every border title (Details, History, group names) */
-html:root:root h3.legend, html:root:root details.box.grp:not(.ttype) > summary .gname { font-size: 18px; font-weight: 700; }
+html:root:root h3.legend, html:root:root details.box.grp > summary .gname { font-size: 18px; font-weight: 700; }
 /* a collapsed group = a short card with its name on the border (not a squashed strip) */
-html:root:root details.box.grp:not(.ttype):not([open]) { height: 30px; padding: 0; box-sizing: border-box; }
+html:root:root details.box.grp:not([open]) { height: 30px; padding: 0; box-sizing: border-box; }
 /* collapsed group: a plain one-line card, name and count inside it */
-html:root:root details.box.grp:not(.ttype):not([open]) { height: auto; padding: 0; margin-top: 10px; }
-html:root:root details.box.grp:not(.ttype):not([open]) > summary { position: static; transform: none; padding: 10px 12px; }
-html:root:root details.box.grp:not(.ttype):not([open]) > summary > * { background: none; }
-html:root:root details.box.grp:not(.ttype):not([open]) > summary .count { background: none; }
+html:root:root details.box.grp:not([open]) { height: auto; padding: 0; margin-top: 10px; }
+html:root:root details.box.grp:not([open]) > summary { position: static; transform: none; padding: 10px 12px; }
+html:root:root details.box.grp:not([open]) > summary > * { background: none; }
+html:root:root details.box.grp:not([open]) > summary .count { background: none; }
+/* Add a tag type: ONE line — label, box, 🎤, Add */
+html:root:root form.ttadd { background: transparent; border: 0; padding: 0; margin: 14px 0; box-shadow: none; }
+html:root:root form.ttadd .quick { align-items: center; gap: 8px; }
+html:root:root form.ttadd .qlabel { font-weight: 700; white-space: nowrap; color: var(--list-text); }
+/* the password box is not an "add" box: no ＋ */
+:root:root .quick input[type=password] { background-image: none !important; padding-left: 16px; }
+/* "or type a new …" makes something NEW: same ＋ as every add box */
+html:root:root .tpanel input[name^=new_] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5E3F' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 10px center; background-size: 16px; padding-left: 34px; }
+html.dark:root:root .tpanel input[name^=new_] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ECECEE' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+
