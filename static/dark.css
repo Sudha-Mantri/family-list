@@ -49,7 +49,7 @@ html.dark .note.err { color: var(--red); background: var(--tile); }
 
 /* header */
 html.dark .hero { color: #fff; background: #1B5E3F; }   /* header stays green in both themes */
-html.dark .logo { background: rgba(255, 255, 255, .15); }
+html.dark .logo { background: #06241A; }
 
 /* priority + dates keep their meaning colors */
 html.dark .pri { background: #0A84FF; }

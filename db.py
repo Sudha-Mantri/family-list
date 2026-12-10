@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 INSERT OR IGNORE INTO meta VALUES('version','0');
 """
 
-SNAP = ("status", "assigned_to", "requested_at", "requested_by", "request_note", "due")
+SNAP = ("status", "assigned_to", "requested_at", "requested_by", "request_note", "due", "priority")
 
 
 class UserError(Exception):
@@ -124,6 +124,10 @@ def init():
     db.execute("UPDATE tag_types SET name='Team', plural='Team', icon='👪', "
                "hint='The people: who asked and who gets it. Managed on the Team tab.' "
                "WHERE key='family' AND name='Family'")
+    # owner / priority / date only mean something while an item is on Todo
+    db.execute("UPDATE items SET assigned_to=NULL, priority=NULL, due=NULL "
+               "WHERE status<>'needed' AND (assigned_to IS NOT NULL OR priority IS NOT NULL OR due IS NOT NULL)")
+    db.commit()
     db.close()
 
 
@@ -315,7 +319,7 @@ def need_item(db, item_id, person, note="", due=None, quantity=None):
 def done_item(db, item_id, person):
     it = get_item(db, item_id)
     db.execute("UPDATE items SET status='listed', requested_at=NULL, requested_by=NULL, "
-               "request_note='', due=NULL, assigned_to=NULL WHERE id=?", (item_id,))
+               "request_note='', due=NULL, assigned_to=NULL, priority=NULL WHERE id=?", (item_id,))
     return [log(db, item_id, "done", person, "", snapshot(it))]
 
 
@@ -324,7 +328,7 @@ def cancel_item(db, item_id, person):
     if it["status"] != "needed":
         return []
     db.execute("UPDATE items SET status='listed', requested_at=NULL, requested_by=NULL, "
-               "request_note='', due=NULL WHERE id=?", (item_id,))
+               "request_note='', due=NULL, assigned_to=NULL, priority=NULL WHERE id=?", (item_id,))
     return [log(db, item_id, "cancelled", person, "", snapshot(it))]
 
 
@@ -402,6 +406,15 @@ def undo(db, event_ids):
     if not n:
         raise UserError("Too late to undo (5 minutes).")
     return n
+
+
+def unbuy(db, event_id, person):
+    """↩ Back in cart from Done: forget that purchase and put the item back on the list."""
+    ev = db.execute("SELECT * FROM events WHERE id=? AND type='done'", (event_id,)).fetchone()
+    if not ev:
+        raise UserError("That purchase is gone.")
+    db.execute("UPDATE events SET undone=1 WHERE id=?", (event_id,))
+    return need_item(db, ev["item_id"], person)
 
 
 def bulk_tags(db, item_ids, remove_tag, add_tag):

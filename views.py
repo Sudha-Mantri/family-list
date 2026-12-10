@@ -177,7 +177,7 @@ def frame(title, body, right="", sub="Todos · items · team", version=0, tabbar
 <link rel="stylesheet" href="/static/dark.css?v={asset_v("dark.css")}">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg">
-<link rel="apple-touch-icon" href="/static/icon.svg">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
 <meta name="theme-color" content="{"#1C1C1E" if dark else "#1F5A3D"}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
@@ -461,9 +461,11 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
     return out
 
 
-def bought_row(data, item_id, name, by, at, back, extra=False, in_cart=True):
-    """THE bought row (Bought tab, shop mode): ✓ name · who · time, and ↩ Back in cart."""
-    again = "" if in_cart else button_form(f'/item/{item_id}/need', back, "↩ Back in cart", "btn ghost mini")
+def bought_row(data, item_id, name, by, at, back, extra=False, in_cart=True, event_id=None):
+    """THE bought row (Bought tab, shop mode): ✓ name · who · time, and ↩ Back in cart
+    (which takes it OFF Done and puts it back on the list)."""
+    url = f'/event/{event_id}/unbuy' if event_id else f'/item/{item_id}/need'
+    again = "" if in_cart and not event_id else button_form(url, back, "↩ Back in cart", "btn ghost mini")
     return (f'<li class="item gotrow"><a class="main" href="/item/{item_id}?{urlencode({"back": back})}">'
             f'<span class="name">{h(name)}{" <span class=qty>(extra)</span>" if extra else ""}</span>'
             f'<small class="meta">{creator_badge(data, by)} {clock(local(at))}</small></a>{again}'
@@ -522,7 +524,7 @@ def parse_quick(text, data):
 
 
 def search_box(q=""):
-    return quick_box("/", "q", "Add or find… milk, pick up laundry, book the venue !1", "Go", method="get", value=q)
+    return quick_box("/", "q", "Search or add… milk, laundry", "Go", method="get", value=q)
 
 
 # ---- home: Needed / Mine / Everything ---------------------------------
@@ -627,6 +629,8 @@ def home(req, data):
     body.append(filters(req, data, group, tf, pf, select))
     if select:
         body.append(bulk_box(req, data))
+    if view == "all":
+        body.append(fav_bar(data, back))
     for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=view == "all"):
         extra = f'<span class="count">{len(its)}</span>'
         if shop_tid and view != "all":
@@ -650,6 +654,18 @@ def home(req, data):
             "all": "The list is empty. Type something above to start."}[view]))
     return page(req, data, {"needed": "Todo", "mine": "Mine", "all": "Items"}[view],
                 "".join(body), view)
+
+
+def fav_bar(data, back):
+    """Items tab: one tap puts every ★ favorite (the routine stuff) on Todo."""
+    favs = [i for i in data["items"] if i.get("starred") and not i["archived"]]
+    if not favs:
+        return ('<div class="favbar"><span>☆ Star the things you buy every time. '
+                'Then add them all to Todo in one tap.</span></div>')
+    left = sum(1 for i in favs if i["status"] != "needed")
+    btn = (button_form("/favs/need", back, f"＋ Add all {left} to Todo", "btn")
+           if left else '<span class="favdone">All on Todo ✓</span>')
+    return (f'<div class="favbar"><a href="/?q=fav">★ {plural(len(favs), "favorite")}</a>{btn}</div>')
 
 
 FAV_WORDS = {"fav", "favs", "fave", "faves", "favorite", "favorites", "★", "☆", "star"}
@@ -714,7 +730,7 @@ def shop(req, data, tid, got_today):
                 else empty(f"All done at {h(tag['name'])}! 🎉"))
     if got_today:
         body.append(list_box("".join(
-            bought_row(data, g["item_id"], g["name"], g["by_person"], g["at"], f"/shop/{tid}")
+            bought_row(data, g["item_id"], g["name"], g["by_person"], g["at"], f"/shop/{tid}", event_id=g["id"])
             for g in got_today), "Got today"))
     return page(req, data, f"Shopping: {tag['name']}", "".join(body), "needed", "Shopping mode")
 
@@ -736,7 +752,7 @@ def bought_page(req, data, log):
         rows_html = "".join(
             bought_row(data, e["item_id"], e["name"], e["by_person"], e["at"], back,
                        extra=json.loads(e["prev"] or "{}").get("status") != "needed",
-                       in_cart=e["status"] == "needed") for e in evs)
+                       in_cart=e["status"] == "needed", event_id=e["id"]) for e in evs)
         out.append(list_box(rows_html, f"{title} · {len(evs)}"))
     body = extra + ("".join(out) or empty("Nothing bought in the last 30 days."))
     return page(req, data, "Done", body, "bought")

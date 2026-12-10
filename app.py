@@ -122,6 +122,19 @@ def act(conn, req, path):
             db.bulk_tags(conn, ids, remove, req.f1("add"))
         return back_to(req, f"Changed tags on {len(ids)} items")
 
+    if path == "/favs/need":               # ★ Items tab: put every favorite on Todo
+        with db.tx(conn):
+            ids = [r["id"] for r in conn.execute(
+                "SELECT id FROM items WHERE starred=1 AND archived=0 AND status<>'needed'")]
+            evs = [e for i in ids for e in db.need_item(conn, i, me)]
+        return back_to(req, f"Added {len(ids)} favorites to Todo ★", evs)
+
+    m = re.fullmatch(r"/event/(\d+)/unbuy", path)
+    if m:
+        with db.tx(conn):
+            evs = db.unbuy(conn, int(m.group(1)), me)
+        return back_to(req, "Back in the cart ↩", evs)
+
     m = re.fullmatch(r"/item/(\d+)/([a-z]+)", path)
     if m:
         item_id, what = int(m.group(1)), m.group(2)

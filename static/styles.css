@@ -342,3 +342,26 @@ html:not(.dark) .ev.on { color: #fff; background: var(--green); }
   .quickneed input { width: 46px; padding: 7px 4px; }
   .item { padding-right: 4px; }
 }
+/* logo circle: deep green in both themes (brand) */
+.logo, html.dark .logo { background: #06241A; }
+/* search bar: the star of the page — bold green outline, magnifier, pill shape */
+.hero + form.box { padding: 10px; border: 0; background: transparent; box-shadow: none; }
+.hero + form.box .quick input { height: 50px; padding: 0 16px 0 44px; font-size: 17px; font-weight: 500;
+  border: 2px solid var(--green); border-radius: 999px; background: #fff
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5E3F' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E")
+  no-repeat 15px center / 20px; box-shadow: 0 4px 14px rgba(27, 94, 63, .18); }
+.hero + form.box .quick input:focus { box-shadow: 0 0 0 4px rgba(27, 94, 63, .2), 0 4px 14px rgba(27, 94, 63, .18); outline: none; }
+.hero + form.box .quick .btn.go { height: 50px; padding: 0 20px; border-radius: 999px; font-size: 16px; font-weight: 700; }
+html.dark .hero + form.box .quick input { color: var(--ink); border-color: #636366; box-shadow: none;
+  background-color: var(--card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ECECEE' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E"); }
+.hero + form.box .quick .mic { width: 50px; height: 50px; padding: 0; border: 2px solid var(--green); border-radius: 50%; background: #fff; }
+html.dark .hero + form.box .quick .mic { background: var(--card); border-color: #636366; }
+/* ★ favorites bar on Items: one tap adds all the routine stuff to Todo */
+.favbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0;
+  padding: 10px 12px; border: 1px solid #F0D27A; border-radius: var(--rbox); background: #FFF8E1; font-size: 14px; }
+.favbar > a { font-weight: 700; color: #8A6400; text-decoration: none; }
+.favbar .btn { white-space: nowrap; }
+.favdone { font-weight: 700; color: var(--leaf); }
+html.dark .favbar { background: var(--card); border-color: var(--line); }
+html.dark .favbar > a { color: #FFD60A; }
