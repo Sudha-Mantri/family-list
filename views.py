@@ -349,13 +349,13 @@ def dot(color):
     return f'<span class="dot" style="--cc:{h(color)}"></span>'
 
 
-def list_box(rows_html, title="", key="", color=None, extra=""):
+def list_box(rows_html, title="", key="", color=None, extra="", lead=""):
     """A box holding a list. With a key it collapses (remembered by tiny.js)."""
     ul = f'<ul class="items">{rows_html}</ul>'
     if not key:
         head = f'<div class="ghead">{title}</div>' if title else ""
         return f'<section class="box grp">{head}{ul}</section>'
-    return (f'<details class="box grp" open data-k="{h(key)}"><summary>{dot(color) if color else ""}'
+    return (f'<details class="box grp" open data-k="{h(key)}"><summary>{lead}{dot(color) if color else ""}'
             f'<span class="gname">{h(title)}</span>{extra}</summary>{ul}</details>')
 
 
@@ -578,17 +578,17 @@ def tag_types(data):
 
 
 def groups(data, view="needed"):
-    """Group-by choices, in this order: Store, Priority, Owner, Category, Event, Project,
-    then any other tag type you add, then None. Items (the catalog) has no Owner/Priority:
+    """Group-by choices, in this order: Store, Priority, Owner, Category, Event, None, Project,
+    then any other tag type you add. Items (the catalog) has no Owner/Priority:
     those only mean something on Todo."""
     types = [(t["key"], t["name"]) for t in tag_types(data)]
-    order = ["shop", "priority", "person", "category", "event", "project"]
+    order = ["shop", "priority", "person", "category", "event", "none", "project"]
     if view == "all":   # Items = the whole catalog: only Store / Category make sense there
-        order = [k for k in order if k in ("shop", "category")] + ["fav"]
-    fixed = dict(types) | {"person": "Owner", "priority": "Priority", "fav": "★ Favorites"}
+        order = ["shop", "category", "fav", "none"]
+    fixed = dict(types) | {"person": "Owner", "priority": "Priority", "fav": "★ Favorites", "none": "None"}
     first = [(k, fixed[k]) for k in order if k in fixed]
     extra = [] if view == "all" else [t for t in types if t[0] not in ("shop", "priority", "person", "category", "event", "project")]
-    return first + extra + [("none", "None")]
+    return first + extra
 
 
 def group_items(items, group, data, tf, fav_first=False):
@@ -625,18 +625,24 @@ def group_items(items, group, data, tf, fav_first=False):
             for k, n, c in order if k in buckets]
 
 
+def selbox(req, select, cls=""):
+    """The Select tick box: ticked = select mode on (it then sits on the Apply panel's top border)."""
+    return (f'<a class="selbox{" on" if select else ""}{cls}" href="{h(link(req, sel=None if select else 1))}" '
+            f'role="checkbox" aria-checked="{"true" if select else "false"}"><i>{"✓" if select else ""}</i>Select</a>')
+
+
 def filters(req, data, group, tf, pf, select):
     seg = "".join(f'<a class="{"on" if group == g else ""}" href="{h(link(req, g=g))}">{label}</a>'
                   for g, label in groups(data, req.q1("v", "needed")))
     picked = [data["tag"][t]["name"] for t in tf if t in data["tag"]] + \
         [pname(data, p, "Anyone") for p in pf]
     tools = (btn_link(link(req, t=None, p=None), "✕ Only: " + h(", ".join(picked)), "clear") if picked else "") + \
-        btn_link(link(req, sel=None if select else 1), "Done selecting" if select else "Select", "clear")
+        selbox(req, select)
     shop = ""
     if len(tf) == 1:
         tid = next(iter(tf))
         shop = btn_link(f"/shop/{tid}", f"🛒 Shopping at {h(data['tag'][tid]['name'])}", "btn go shopbtn")
-    return (f'<div class="filters"><div class="seg"><span>Group by</span>{seg}</div>'
+    return (f'<div class="filters"><div class="gtabs">{seg}</div>'
             f'<div class="frow">{tools}</div>{shop}</div>')
 
 
@@ -666,6 +672,7 @@ def bulk_box(req, data):
                   f'<label>Add tag <input name="add" list="taglist" placeholder="e.g. Walmart"></label>')
         title = "Change the ticked items"
     return (f'<form id="bulk" class="box bulk" method="post" action="/bulk">{hidden("back", link(req))}'
+            ''
             f'{hidden("scope", "todo" if on_todo else "items")}<b>{title}</b>{fields}'
             f'<datalist id="taglist">{names}</datalist>'
             f'<button class="btn go" name="do" value="tags">Apply</button>{acts}</form>')
@@ -711,14 +718,13 @@ def home(req, data):
         body.append(fav_bar(data, back))
     for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=False):
         extra = f'<span class="count">{len(its)}</span>'
-        if shop_tid and view != "all":
-            extra += btn_link(f"/shop/{shop_tid}", "🛒", "gshop")
         tag_group = group in {t["key"] for t in tag_types(data)}
         hide = int(key.rsplit("-", 1)[1]) if tag_group and key.rsplit("-", 1)[-1].isdigit() else None
         body.append(list_box(rows(data, its, ask, shown, back, select=select, hide_tag=hide,
                                   hide_owner=group == "person" or view == "mine",
                                   tools=view == "all"),
-                             title, f"{group}:{key}" if key else "", color, extra))
+                             title, f"{group}:{key}" if key else "", color, extra,
+                             lead=f'<input type="checkbox" class="gpick" aria-label="Select all in {h(title)}">' if select else ""))
     n_today = bought_today(data)
     if n_today and view in ("needed", "mine"):
         body.append(f'<p class="center"><a href="/bought">✅ {plural(n_today, "thing")} bought today → see Done</a></p>')

@@ -747,3 +747,65 @@ html:root:root form.edit .two.inl > label { display: flex; align-items: center; 
 html:root:root form.edit .two.inl > label > span { font-size: 14px; color: var(--list-soft); white-space: nowrap; }
 html:root:root form.edit .two.inl > label > select, html:root:root form.edit .two.inl > label > input { flex: 1; min-width: 0; width: auto; margin: 0; }
 html:root:root form.edit > input.notesbox { height: auto; min-height: 0; }
+/* Group by = top tabs, same look as the tag-type tabs: grey boxes, the chosen one outlined and open at the bottom */
+html:root:root .gtabs { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid #8E8E93; padding: 0 2px; margin-bottom: 10px; }
+html:root:root .gtabs > span { font-size: 13px; color: var(--list-soft); padding: 0 4px 9px 2px; white-space: nowrap; }
+html:root:root .gtabs a { padding: 8px 14px; font-size: 15px; white-space: nowrap; text-decoration: none; color: var(--list-soft);
+  background: var(--list-field); border: 1px solid var(--list-line); border-bottom: 0; border-radius: 10px 10px 0 0; }
+html:root:root .gtabs a.on { color: var(--list-text); font-weight: 700; background: var(--list-head); border-color: #8E8E93;
+  position: relative; margin-bottom: -1px; padding-bottom: 9px; }
+/* Select = a square tick box with a green border; ticked = select mode on */
+html:root:root .frow { justify-content: flex-start; align-items: center; margin-bottom: 8px; }
+html:root:root .selbox { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--list-text); text-decoration: none; }
+html:root:root .selbox i { width: 22px; height: 22px; box-sizing: border-box; border: 2.5px solid #1F7A4D; border-radius: 5px;
+  display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 15px; line-height: 1; color: #fff; }
+html.dark:root:root .selbox i { border-color: #2F9E63; }
+html:root:root .selbox.on i { background: #1F7A4D; } html.dark:root:root .selbox.on i { background: #2F9E63; }
+/* when on, Select sits on the Apply panel's top border, like the item title */
+html:root:root form.box.bulk { position: relative; overflow: visible; margin-top: 22px; padding-top: 22px; }
+html:root:root form.box.bulk > .selbox.legend { position: absolute; top: 0; left: 14px; transform: translateY(-50%); margin: 0;
+  padding: 0 8px; background: linear-gradient(to bottom, var(--page) 50%, var(--boxbg) 50%); }
+html:root:root .selwrap { position: relative; margin-top: 22px; }
+html:root:root .selwrap > .box { margin-top: 0; padding-top: 0; }
+html:root:root .selwrap > .selbox.legend { position: absolute; top: 0; left: 14px; transform: translateY(-50%); z-index: 2;
+  padding: 0 8px; background: linear-gradient(to bottom, var(--page) 50%, var(--list-head) 50%); }
+html:root:root .frow:empty { display: none; }
+html:root:root .selwrap > .box { padding-top: 14px; background: var(--list-head); }
+html:root:root .selwrap > .selbox.legend { font-size: 14px; }
+/* Select stays on its own line; space before the Apply panel */
+html:root:root form.box.bulk { margin-top: 12px; padding-top: 14px; }
+html:root:root .frow { margin: 4px 0 10px; }
+/* category tick box (select mode): same size as the row tick boxes, at the left of the header */
+html:root:root summary .gpick { width: 22px; height: 22px; margin: 0 4px 0 0; flex: none; accent-color: #1F7A4D; }
+html.dark:root:root summary .gpick { accent-color: #2F9E63; }
+/* Tags under an item: all one plain grey, no per-tag colors */
+html:root:root .chips .chip, html.dark:root:root .chips .chip { border-color: #8E8E93; background: transparent; color: var(--list-text); }
+/* tags = light blue outline (green means action) */
+html:root:root .chips .chip, html.dark:root:root .chips .chip { border-color: #64B5F6; }
+/* who added it: just the letter in a plain grey circle, no person color */
+html:root:root .by, html.dark:root:root .by { border: 1.5px solid #8E8E93; color: var(--list-text); background: transparent; }
+/* no tag colors anywhere in the lists: group headers have no colored dot */
+html:root:root details.grp > summary .dot { display: none; }
+/* Group name ON the card's top border at the left, count (and 🛒) on the border at the right — like the item page */
+html:root:root details.box.grp:not(.ttype) { position: relative; overflow: visible; margin-top: 26px; padding-top: 6px; }
+html:root:root details.box.grp:not(.ttype):not([open]) { padding-top: 14px; }
+html:root:root details.box.grp:not(.ttype) > summary { position: absolute; top: 0; left: 10px; right: 10px; transform: translateY(-50%);
+  padding: 0; background: transparent !important; border: 0; gap: 0; font-size: 16px; }
+html:root:root details.box.grp:not(.ttype) > summary::before { display: none; }
+html:root:root details.box.grp:not(.ttype) > summary > * { background: linear-gradient(to bottom, var(--page) 50%, var(--list-row) 50%); }
+html:root:root details.box.grp:not(.ttype) > summary .gname { padding: 2px 8px; }
+html:root:root details.box.grp:not(.ttype) > summary .count { margin-left: auto; padding: 2px 8px; border-radius: 0; color: var(--list-soft); font-size: 14px; }
+html:root:root details.box.grp:not(.ttype) > summary .gshop { padding: 0 6px 0 0; text-decoration: none; }
+html:root:root details.box.grp:not(.ttype) > summary .gpick { margin: 0; padding: 0 4px; }
+html:root:root details.box.grp:not(.ttype) { border: 1px solid var(--list-line); padding-top: 16px; }
+html:root:root details.box.grp:not(.ttype) > summary .gname, html:root:root details.box.grp:not(.ttype) > summary .count { line-height: 1.3; }
+html:root:root details.box.grp:not(.ttype) { border-color: #C7C7CC; }
+html.dark:root:root details.box.grp:not(.ttype) { border-color: #48484A; }
+html:root:root details.box.grp:not(.ttype) > summary .gname { flex: none; }
+html:root:root details.box.grp:not(.ttype) { background: var(--list-row); padding-top: 12px; }
+/* the count on the border: a number in a small circle */
+html:root:root details.box.grp:not(.ttype) > summary .count { margin-left: auto; padding: 0; min-width: 24px; height: 24px; box-sizing: border-box;
+  display: inline-grid; place-items: center; border: 1.5px solid #8E8E93; border-radius: 999px; font-size: 13px; color: var(--list-text);
+  background: var(--list-row); padding: 0 6px; }
+html:root:root details.box.grp:not(.ttype) > summary { right: 14px; }

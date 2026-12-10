@@ -121,6 +121,14 @@
   if (note) setTimeout(function () { note.classList.add("gone"); setTimeout(function () { note.remove(); }, 700); }, 10000);
 
   // 5. Select mode: "Select all" ticks every item on the page
+  // a category's tick box: ticks / unticks every row in that category
+  document.querySelectorAll("input.gpick").forEach(function (g) {
+    g.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var box = g.closest("details");
+      box.querySelectorAll("input.pick").forEach(function (c) { c.checked = g.checked; });
+    });
+  });
   document.querySelectorAll("[data-pickall]").forEach(function (b) {
     b.addEventListener("click", function () {
       var picks = document.querySelectorAll("input.pick"), all = Array.prototype.every.call(picks, function (c) { return c.checked; });
