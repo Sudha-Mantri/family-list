@@ -600,3 +600,10 @@ html:root .gotrow .act.checked { width: 36px; height: 36px; font-size: 26px; fon
 /* ↩ Back in cart: normal-size button, big ↩ */
 html:root .gotrow .btn.mini { height: 36px; padding: 0 14px; font-size: 15px; font-weight: 600; border-radius: 10px; }
 html:root .gotrow .btn.hit { color: #fff; background: #1F9D55; border-color: #1F9D55; }
+/* ONE size + weight for every row mark: ＋ ✓ ✕ ☆ (Items and Todo) */
+html:root .item .rowacts .act, html:root .item .rowacts .tool,
+html:root .item .quickneed .act.cancel, html:root .item .quickneed .act.done {
+  width: 40px; height: 40px; font-size: 30px; font-weight: 700; line-height: 1; }
+svg.mk { display: block; width: 26px; height: 26px; }
+html:root .gotrow .act.checked svg.mk { width: 22px; height: 22px; }
+html:root .item svg.mk { width: 30px; height: 30px; } html:root .gotrow .act.checked svg.mk { width: 22px; height: 22px; }

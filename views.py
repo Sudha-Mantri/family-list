@@ -36,6 +36,13 @@ STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 TODO_KINDS = ("project", "event")
 
+# ---- row marks: ONE drawn set, same size + line weight everywhere (＋ ✓ ✕) ----
+def _ico(path):
+    return (f'<svg class="mk" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" '
+            f'stroke-width="3" stroke-linecap="round" stroke-linejoin="round">{path}</svg>')
+I_PLUS, I_CHECK, I_X = _ico('<path d="M12 4v16M4 12h16"/>'), _ico('<path d="M4 12.5l5 5L20 6.5"/>'), _ico('<path d="M6 6l12 12M18 6L6 18"/>')
+
+
 
 def h(s):
     return escape(str(s if s is not None else ""), quote=True)
@@ -449,7 +456,7 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
         act = (f'<form class="quickneed" id="nf{it["id"]}" method="post" action="/item/{it["id"]}/need">'
                f'{hidden("back", back + "#" + anchor)}'
                + ("" if tools else qty)
-               + f'<button class="act need" aria-label="Need it: {h(it["name"])}">＋</button></form>')
+               + f'<button class="act need" aria-label="Need it: {h(it["name"])}">{I_PLUS}</button></form>')
         if tools:   # Items: name [qty] on top, tags below; ＋ then ★ on the right
             lead = qty
             act = f'<span class="rowacts">{act}{item_tools(it, back, task)}</span>'
@@ -459,16 +466,16 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
         act = (f'<span class="rowacts"><form class="quickneed" method="post" action="/item/{it["id"]}/cancel">'
                f'{hidden("back", back + "#" + anchor)}'
                f'<button class="act ontodo" title="On Todo — tap to take it off" '
-               f'aria-label="On Todo: {h(it["name"])}. Tap to take it off">✓</button></form>'
+               f'aria-label="On Todo: {h(it["name"])}. Tap to take it off">{I_CHECK}</button></form>'
                f'{item_tools(it, back, task)}</span>')
     elif needed:
         # One tap each: ✕ = not needed anymore, ✓ = bought it. Undo shows afterwards.
         lead = ""
         act = (f'<form class="quickneed" method="post">{hidden("back", back + "#" + anchor)}'
                f'<button class="act cancel" formaction="/item/{it["id"]}/cancel" title="Not needed" '
-               f'aria-label="Not needed: {h(it["name"])}">✕</button>'
+               f'aria-label="Not needed: {h(it["name"])}">{I_X}</button>'
                f'<button class="act done" formaction="/item/{it["id"]}/done" title="Bought it" '
-               f'aria-label="Bought it: {h(it["name"])}">✓</button></form>')
+               f'aria-label="Bought it: {h(it["name"])}">{I_CHECK}</button></form>')
     else:
         lead = ""
         act = (f'<a class="act {kind}" href="{h(ask_link(back, kind, it["id"], anchor))}" '
@@ -495,7 +502,7 @@ def bought_row(data, item_id, name, by, at, back, extra=False, in_cart=True, eve
     return (f'<li class="item gotrow"><a class="main" href="/item/{item_id}?{urlencode({"back": back})}">'
             f'<span class="name">{h(name)}{" <span class=qty>(extra)</span>" if extra else ""}</span>'
             f'<small class="meta">{creator_badge(data, by)} {clock(local(at))}</small></a>{again}'
-            f'<span class="act checked" aria-label="Bought">✓</span></li>')
+            f'<span class="act checked" aria-label="Bought">{I_CHECK}</span></li>')
 
 
 def rows(data, items, ask, shown, back, **kw):

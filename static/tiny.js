@@ -177,6 +177,10 @@ document.addEventListener("click", function (e) {
     .catch(function () { location.href = a.href; });
 });
 
+var ICON = (function () {
+  function i(p) { return '<svg class="mk" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; }
+  return { plus: i('<path d="M12 4v16M4 12h16"/>'), check: i('<path d="M4 12.5l5 5L20 6.5"/>') };
+})();
 // 10. Items row buttons (＋ / green ＋ / ☆): change in place, no page reload — nothing moves.
 function todoCount(d) {
   var n = document.querySelector('.tabbar a[href="/?v=needed"] b.n');
@@ -194,12 +198,12 @@ document.addEventListener("click", function (e) {
   var body = new URLSearchParams(new FormData(f));
   if (qty && b.classList.contains("need")) body.set("quantity", qty.value);
   // show it straight away
-  var was = { cls: b.className, txt: b.textContent, act: f.action };
+  var was = { cls: b.className, html: b.innerHTML, act: f.action };
   if (b.classList.contains("need")) {          // ＋ → on Todo: green ＋
-    b.className = "act ontodo"; b.textContent = "✓"; f.action = f.action.replace(/\/need$/, "/cancel");
+    b.className = "act ontodo"; b.innerHTML = ICON.check; f.action = f.action.replace(/\/need$/, "/cancel");
     if (qty) qty.style.visibility = "hidden"; todoCount(1);
   } else if (b.classList.contains("ontodo")) { // green ＋ → off Todo: plain ＋
-    b.className = "act need"; b.textContent = "＋"; f.action = f.action.replace(/\/cancel$/, "/need");
+    b.className = "act need"; b.innerHTML = ICON.plus; f.action = f.action.replace(/\/cancel$/, "/need");
     if (qty) qty.style.visibility = ""; todoCount(-1);
   } else if (b.classList.contains("star")) {   // ☆ ↔ ★
     var on = !b.classList.contains("on");
@@ -210,7 +214,7 @@ document.addEventListener("click", function (e) {
   }
   fetch(was.act, { method: "POST", body: body, credentials: "same-origin" })
     .then(function (r) { if (!r.ok) throw 0; })
-    .catch(function () { b.className = was.cls; b.textContent = was.txt; f.action = was.act; alert("Didn't save — try again."); })
+    .catch(function () { b.className = was.cls; b.innerHTML = was.html; f.action = was.act; alert("Didn't save — try again."); })
     .then(function () { delete b.dataset.busy; });
 });
 
