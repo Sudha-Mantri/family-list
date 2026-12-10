@@ -22,7 +22,17 @@
 
   // 2. collapsed groups
   var closed = JSON.parse(localStorage.getItem("closed") || "[]");
-  document.querySelectorAll("details[data-k]").forEach(function (d) {
+  // Tags tab: types start closed; remember the ones you opened
+  var opened = JSON.parse(localStorage.getItem("opentypes") || "[]");
+  document.querySelectorAll('details[data-k^="tagtype:"]').forEach(function (d) {
+    if (opened.indexOf(d.dataset.k) >= 0) d.open = true;
+    d.addEventListener("toggle", function () {
+      opened = opened.filter(function (k) { return k !== d.dataset.k; });
+      if (d.open) opened.push(d.dataset.k);
+      localStorage.setItem("opentypes", JSON.stringify(opened));
+    });
+  });
+  document.querySelectorAll('details[data-k]:not([data-k^="tagtype:"])').forEach(function (d) {
     if (closed.indexOf(d.dataset.k) >= 0) d.open = false;
     d.addEventListener("toggle", function () {
       closed = closed.filter(function (k) { return k !== d.dataset.k; });
@@ -110,5 +120,22 @@
   // 6. Team: pick a color -> saved right away
   document.querySelectorAll("[data-autosubmit]").forEach(function (el) {
     el.addEventListener("change", function () { el.form.submit(); });
+  });
+
+  // 7. Tags tab: find a tag or a tag type as you type (opens the sections that match)
+  var tf = document.querySelector("[data-tagfind]");
+  if (tf) tf.addEventListener("input", function () {
+    var q = tf.value.trim().toLowerCase();
+    document.querySelectorAll("details.ttype").forEach(function (d) {
+      var typeName = d.querySelector("summary .gname").textContent.toLowerCase();
+      var typeHit = q && typeName.indexOf(q) >= 0, any = false;
+      d.querySelectorAll("li.nrow").forEach(function (li) {
+        var hit = !q || typeHit || li.querySelector(".name").textContent.toLowerCase().indexOf(q) >= 0;
+        li.style.display = hit ? "" : "none";
+        if (hit && q) any = true;
+      });
+      d.style.display = !q || typeHit || any ? "" : "none";
+      if (q) d.open = typeHit || any;
+    });
   });
 })();

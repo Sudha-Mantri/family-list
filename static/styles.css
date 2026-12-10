@@ -386,15 +386,15 @@ html.dark form.box:not(.search) .quick input { border-color: #636366; background
 .theme svg { width: 22px; height: 22px; }
 
 /* ============ 16. ONE set of list colors for Items, Tags, Team — light + dark swap only the values ============ */
-:root {
-  --list-head: #FFFFFF;   /* group header (Bakery…), tag/person box top */
-  --list-row:  #F1F5F3;   /* each row: a step darker than its header */
-  --list-line: #C9D2CD;   /* line between rows */
-  --list-text: #0B120E;   /* names */
-  --list-soft: #26302B;   /* "Never got yet", counts, small print */
-  --list-icon: #111;      /* ☆ ✎ 🌿 and qty text */
-  --list-ring: #7F8A84;   /* outline of those buttons + qty box */
-  --list-field:#FFFFFF;   /* qty / rename box background */
+:root {   /* light = exact mirror of dark: every dark shade flipped to its light opposite (255 − value) */
+  --list-head: #E3E3E1;   /* dark #1C1C1E: lighter than rows there → darker than rows here */
+  --list-row:  #FFFFFF;   /* dark #141416: darkest there → whitest here */
+  --list-line: #B7B7B5;   /* dark #48484A */
+  --list-text: #0A0A08;   /* dark #F5F5F7 */
+  --list-soft: #2E2E29;   /* dark #D1D1D6 */
+  --list-icon: #0D0D08;   /* dark #F2F2F7 */
+  --list-ring: #71716C;   /* dark #8E8E93 */
+  --list-field:#FFFFFF;   /* dark #232326 → white buttons/qty on white rows */
 }
 html.dark {
   --list-head: #1C1C1E; --list-row: #141416; --list-line: #48484A; --list-text: #F5F5F7;
@@ -407,7 +407,9 @@ html.dark {
 :root .item .name, :root .tags > li input[name=name] { color: var(--list-text); }
 :root .item .meta, :root .item small, :root .item .qty, :root .tmeta { color: var(--list-soft); }
 :root .item .tool { color: var(--list-icon); border-color: var(--list-ring); background: var(--list-field); }
-:root .item .tool.leaf:not(.on) { filter: grayscale(1) contrast(1.4); }
+:root .item .tool.leaf, :root .item .tool.leaf:not(.on) { filter: none; opacity: 1; }
+:root .item .tool.leaf:not(.on) .lf { filter: grayscale(1) contrast(1.6); }
+html.dark:root .item .tool.leaf:not(.on) .lf { filter: grayscale(1) brightness(1.8); }
 :root .item .tool.star.on { color: #E0A100; border-color: #E0A100; background: #FFF6D6; }
 html.dark:root .item .tool.star.on { color: #FFD60A; border-color: #FFD60A; background: #3A3000; }
 :root .item input, :root .tags > li input[name=name] { color: var(--list-text); background: var(--list-field); border-color: var(--list-ring); }
@@ -430,3 +432,21 @@ html.dark:root .item .tool.star.on { color: #FFD60A; border-color: #FFD60A; back
 .pcolor input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 /* dots always visible, even white on white or black on black */
 .dot, .me::before { box-shadow: 0 0 0 1.5px var(--list-ring); }
+/* Tags tab: each tag type is a fold-open section */
+.ttype { padding: 0; }
+.ttype > summary .gname { font-size: 17px; }
+.ttype .ttbody { padding: 0 10px 10px; }
+.ttype .ttbody > form.box, .ttype .ttbody > section.box { margin-top: 10px; }
+/* − remove button: same round tool as ✎, red sign */
+.tool.minus { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--list-ring);
+  border-radius: 50%; background: var(--list-field); color: #D33B2C; font-size: 20px; font-weight: 700; line-height: 1; text-decoration: none; flex: none; }
+.ttype > summary { gap: 10px; }
+.ttype > summary .count { margin-left: auto; }
+.ntop .tool, .ntop form.one, .ntop .btn { flex: none; }
+/* Tags search box: same as the main search */
+.tagfind { padding: 10px; border: 0; background: transparent; box-shadow: none; }
+.tagfind input { width: 100%; height: 50px; }
+/* ✎ and − : just the icon, no circle — crisp black on light, white on dark */
+:root .tool.bare, :root .nrow .tool.bare, :root .item .tool.bare, :root .tool.bare.minus {
+  border: 0; background: transparent; color: var(--list-icon); width: 32px; height: 32px; display: inline-grid; place-items: center; }
+:root .tool.bare svg { width: 20px; height: 20px; }

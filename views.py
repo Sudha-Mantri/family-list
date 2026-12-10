@@ -402,11 +402,11 @@ def item_tools(it, back):
             f'<button class="tool star{" on" if it.get("starred") else ""}" title="Favorite" '
             f'aria-label="Favorite: {h(it["name"])}">{"★" if it.get("starred") else "☆"}</button></form>'
             f'<form class="one" method="post" action="/item/{it["id"]}/rename">{hidden("back", back)}'
-            f'{hidden("name", it["name"])}<button class="tool" data-rename="{h(it["name"])}" '
-            f'title="Rename" aria-label="Rename {h(it["name"])}">✎</button></form>'
+            f'{hidden("name", it["name"])}<button class="tool bare" data-rename="{h(it["name"])}" '
+            f'title="Rename" aria-label="Rename {h(it["name"])}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></form>'
             f'<form class="one" method="post" action="/item/{it["id"]}/organic">{hidden("back", back)}'
             f'<button class="tool leaf{" on" if it.get("organic") else ""}" title="Organic" '
-            f'aria-label="Organic: {h(it["name"])}">🌿</button></form>')
+            f'aria-label="Organic: {h(it["name"])}"><span class="lf">🌿</span></button></form>')
 
 
 def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None, hide_owner=False,
@@ -478,21 +478,28 @@ def rows(data, items, ask, shown, back, **kw):
 
 # ---- the named row (used by Tags and Family pages) --------------------
 
-def named_row(kind, obj, back, meta, actions, confirm_html="", after_name=""):
+def named_row(kind, obj, back, meta, actions, confirm_html="", after_name="", end=""):
     """Tags + Team rows: SAME look as an Items row — dot, plain name, small line under it,
     round ✎ tool on the right (rename pops a box, like Items)."""
     anchor = f'{kind[0]}{obj["id"]}'
     rename = (f'<form class="one" method="post" action="/{kind}/{obj["id"]}/rename">{hidden("back", back)}'
-              f'{hidden("name", obj["name"])}<button class="tool" data-rename="{h(obj["name"])}" '
-              f'title="Rename" aria-label="Rename {h(obj["name"])}">✎</button></form>')
+              f'{hidden("name", obj["name"])}<button class="tool bare" data-rename="{h(obj["name"])}" '
+              f'title="Rename" aria-label="Rename {h(obj["name"])}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></form>')
     return (f'<li id="{anchor}" class="nrow"><div class="ntop">{dot(obj["color"])}'
-            f'<span class="name">{h(obj["name"])}</span>{after_name}{rename}</div>'
+            f'<span class="name">{h(obj["name"])}</span>{after_name}{rename}{end}</div>'
             f'<div class="tmeta"><span>{meta}</span><span class="tacts">{actions}</span></div>{confirm_html}</li>')
 
 
 def named_list(hint, rows_html, none="Nothing yet."):
     return (f'<section class="box"><p class="hint">{hint}</p>'
             f'<ul class="tags">{rows_html or f"<li>{none}</li>"}</ul></section>')
+
+
+def minus_link(href, label):
+    """Round − button (same look as the ✎ tool) that asks before removing."""
+    return (f'<a class="tool bare minus" href="{h(href)}" title="{h(label)}" aria-label="{h(label)}">'
+            '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12h14" stroke="currentColor" '
+            'stroke-width="2.6" stroke-linecap="round"/></svg></a>')
 
 
 def remove_link(kind, oid):
@@ -864,38 +871,52 @@ def tags_page(req, data):
             elif ask == ("delete", t["id"]):
                 box = confirm(f'/tags/{t["id"]}/delete', back, f'Remove <b>{h(t["name"])}</b>?',
                               "Yes, remove", danger=True, small="The items stay.")
-            move = "".join(button_form(f'/tags/{t["id"]}/kind', back, "→ " + h(o["name"]),
-                                       "btn mini ghost", hidden("kind", o["key"]))
-                           for o in tag_types(data) if o["key"] != kind)
             out.append(named_row(
                 "tags", t, back,
                 f'<a href="/?v=all&amp;t={t["id"]}">{plural(len(its), "item")}</a> · {n_need} needed',
                 (btn_link(f'/shop/{t["id"]}', "🛒 Shop", "") if kind == "shop" else "")
-                + btn_link(f'/tags?ask=needall:{t["id"]}#t{t["id"]}', "Need all…", "")
-                + remove_link("tags", t["id"]), box))
+                + btn_link(f'/tags?ask=needall:{t["id"]}#t{t["id"]}', "Need all…", ""),
+                box, end=minus_link(f'/tags?ask=delete:{t["id"]}#t{t["id"]}', f'Remove {t["name"]}')))
         return "".join(out)
 
     def new(kind, ph):
-        return quick_box("/tags/new", "name", ph, "Add", back=back, fields=hidden("kind", kind), maxlength=60)
-    body = ['<p class="hint center">Tags label your items. An item can have many tags. '
-            'Each tag has a type:</p>']
+        return quick_box("/tags/new", "name", ph, "＋", back=back, fields=hidden("kind", kind), maxlength=60)
+    deltype = req.q1("deltype")
+    body = ['<form class="box search tagfind" onsubmit="return false"><div class="quick"><input type="search" data-tagfind '
+            'placeholder="Find a tag or tag type… Costco, Event" aria-label="Find a tag or tag type" '
+            'autocomplete="off"></div></form>'
+            '<details class="box grp ttype" data-k="tagtype:new"><summary><span class="gname">＋ Tag type</span>'
+            '</summary><div class="ttbody">'
+            + quick_box("/tagtypes/new", "name", "New tag type, e.g. Place", "＋", back=back, maxlength=30,
+                        hint="For example Place (Home, Office, Car) or Event (Diwali, Birthday).",
+                        before=small_input("icon", "📍", "Icon", 4))
+            + '</div></details>']
+    counts = {}
+    for tg in data["tags"]:
+        counts[tg["kind"]] = counts.get(tg["kind"], 0) + 1
     for t in data["types"]:
-        body.append(section_title(h(t["icon"]), t["plural"]))
-        if t["special"]:   # Family: the tags are the people
+        removable = not t["special"] and t["key"] not in ("category", "shop")   # Stores power 🛒 shopping
+        minus = (minus_link(f'/tags?deltype={t["key"]}#tt-{t["key"]}', f'Remove the {t["name"]} type')
+                 if removable else "")
+        ask_box = (confirm(f'/tagtypes/{t["key"]}/delete', back,
+                           f'Remove the <b>{h(t["name"])}</b> tag type?', "Yes, remove", danger=True,
+                           small="Its tags move to Category. No items are lost.")
+                   if deltype == t["key"] and removable else "")
+        if t["special"]:   # Team: the tags are the people
             names = ", ".join(h(p["name"]) for p in data["people"]) or "nobody yet"
-            body.append(f'<section class="box"><p class="hint">{h(t["hint"])}</p><p>{names}</p>'
-                        f'{btn_link("/people", "Manage team →", "btn ghost mini")}</section>')
-            continue
-        drop = ("" if t["key"] in ("category", "shop", "project") else
-                button_form(f'/tagtypes/{t["key"]}/delete', back, f'Remove the “{h(t["name"])}” type',
-                            "btn ghost mini red"))
-        body.append(new(t["key"], f'New {t["name"].lower()}' + (f': {t["example"]}' if t["example"] else ""))
-                    + named_list(h(t["hint"]) or f'Your {h(t["plural"].lower())}.', section(t["key"]),
-                                 f'No {h(t["plural"].lower())} yet.') + drop)
-    body.append(section_title("＋", "New tag type")
-                + quick_box("/tagtypes/new", "name", "Type name, e.g. Place", "Add", back=back, maxlength=30,
-                            hint="For example Place (Home, Office, Car) or Event (Diwali, Birthday).",
-                            before=small_input("icon", "📍", "Icon", 4)))
+            inner = (f'<p class="hint">{h(t["hint"])}</p><p>{names}</p>'
+                     f'{btn_link("/people", "Manage team →", "btn ghost mini")}')
+            n = len(data["people"])
+        else:
+            inner = (new(t["key"], f'＋ New {t["name"].lower()}' + (f': {t["example"]}' if t["example"] else ""))
+                     + named_list(h(t["hint"]) or f'Your {h(t["plural"].lower())}.', section(t["key"]),
+                                  f'No {h(t["plural"].lower())} yet.'))
+            n = counts.get(t["key"], 0)
+        is_open = ask_box or (ask[1] and any(x["id"] == ask[1] and x["kind"] == t["key"] for x in data["tags"]))
+        body.append(f'<details id="tt-{h(t["key"])}" class="box grp ttype" data-k="tagtype:{h(t["key"])}"'
+                    f'{" open" if is_open else ""}>'
+                    f'<summary><span class="gname">{h(t["icon"])} {h(t["plural"])}</span>'
+                    f'<span class="count">{n}</span>{minus}</summary>{ask_box}<div class="ttbody">{inner}</div></details>')
     body = "".join(body)
     return page(req, data, "Tags", body, "tags")
 
@@ -914,8 +935,9 @@ def people_page(req, data):
         color = (f'<form class="one pcolor" method="post" action="/people/{p["id"]}/color">{hidden("back", back)}'
                  f'<input type="color" name="color" value="{h(p["color"])}" aria-label="Color for {h(p["name"])}" '
                  f'data-autosubmit></form>')
-        out.append(named_row("people", p, back, f'<a href="/?p={p["id"]}">{n} to get</a>',
-                             remove_link("people", p["id"]), box, me + color))
+        out.append(named_row("people", p, back, f'<a href="/?p={p["id"]}">{n} to do</a>', "", box,
+                             me + color, end=minus_link(f'/people?ask=delete:{p["id"]}#p{p["id"]}',
+                                                            f'Remove {p["name"]}')))
     me = data["person"].get(req.me)
     hint = (f"On this phone you are <b>{h(me['name'])}</b>." if me else
             "<b>Who are you?</b> Tap “This is me” next to your name (once per phone), "
