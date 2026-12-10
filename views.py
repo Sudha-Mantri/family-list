@@ -398,7 +398,13 @@ def item_confirm(kind, it, back):
     return confirm(f'/item/{it["id"]}/done', back, f'Got <b>{h(it["name"])}</b>?', "Yes, got it ✓")
 
 
-def item_tools(it, back):
+def is_task(it, data):
+    """A to-do (in a Project, no Store) — not something you buy: no qty, no 🌿 organic."""
+    kinds = {data["tag"][t]["kind"] for t in it["tag_ids"] if t in data["tag"]}
+    return "project" in kinds and "shop" not in kinds
+
+
+def item_tools(it, back, task=False):
     """Small row tools on the Items tab: ☆ favorite, ✎ quick rename, 🌿 organic on/off."""
     return (f'<form class="one" method="post" action="/item/{it["id"]}/star">{hidden("back", back)}'
             f'<button class="tool star{" on" if it.get("starred") else ""}" title="Favorite" '
@@ -406,14 +412,16 @@ def item_tools(it, back):
             f'<form class="one" method="post" action="/item/{it["id"]}/rename">{hidden("back", back)}'
             f'{hidden("name", it["name"])}<button class="tool bare" data-rename="{h(it["name"])}" '
             f'title="Rename" aria-label="Rename {h(it["name"])}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></form>'
-            f'<form class="one" method="post" action="/item/{it["id"]}/organic">{hidden("back", back)}'
-            f'<button class="tool leaf{" on" if it.get("organic") else ""}" title="Organic" '
-            f'aria-label="Organic: {h(it["name"])}"><span class="lf">🌿</span></button></form>')
+            + ('' if task else (
+                f'<form class="one" method="post" action="/item/{it["id"]}/organic">{hidden("back", back)}'
+                f'<button class="tool leaf{" on" if it.get("organic") else ""}" title="Organic" '
+                f'aria-label="Organic: {h(it["name"])}"><span class="lf">🌿</span></button></form>')))
 
 
 def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None, hide_owner=False,
              tools=False):
     needed = it["status"] == "needed"
+    task = is_task(it, data)          # projects' to-dos: no qty, no organic
     kind = "done" if needed else "need"
     anchor = f'i{it["id"]}'
     # every row: same tags, same order (by tag type, then name), minus the tag of the group it sits in
@@ -435,11 +443,12 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
         lead = ""
         act = (f'<form class="quickneed" method="post" action="/item/{it["id"]}/need">'
                f'{hidden("back", back + "#" + anchor)}'
-               f'<input name="quantity" value="{h(it["quantity"])}" placeholder="qty" maxlength="50" '
-               f'aria-label="How much {h(it["name"])}" autocomplete="off">'
-               f'<button class="act need" aria-label="Need it: {h(it["name"])}">＋</button></form>')
+               + ("" if task else
+                  f'<input name="quantity" value="{h(it["quantity"])}" placeholder="qty" maxlength="50" '
+                  f'aria-label="How much {h(it["name"])}" autocomplete="off">')
+               + f'<button class="act need" aria-label="Need it: {h(it["name"])}">＋</button></form>')
         if tools:
-            act = item_tools(it, back) + act
+            act = item_tools(it, back, task) + act
     elif needed:
         # One tap each: ✕ = not needed anymore, ✓ = bought it. Undo shows afterwards.
         lead = ""
@@ -584,7 +593,7 @@ def group_items(items, group, data, tf, fav_first=False):
         for t in [t for t in it["tag_ids"] if t in mine and (not tf or t in tf)] or [0]:
             buckets.setdefault(t, []).append(it)
     order = [(t["id"], t["name"], t["color"]) for t in data["tags"] if t["id"] in mine] + \
-        [(0, "No " + kind, "#999")]
+        [(0, "Daily life" if kind == "event" else "No " + kind, "#999")]   # no event = everyday stuff
     return [(f"{kind}-{k}", n, c, buckets[k], (k or None) if kind == "shop" else None)
             for k, n, c in order if k in buckets]
 
@@ -665,12 +674,12 @@ def home(req, data):
     if n_today and view in ("needed", "mine"):
         body.append(f'<p class="center"><a href="/bought">✅ {plural(n_today, "thing")} bought today → see Done</a></p>')
     if not items and n_today and view == "needed":
-        body.append(empty("All done! 🎉"))
+        body.append(empty("Nothing to do! 🍿 Grab popcorn and watch a movie."))
     elif not items:
         body.append(empty({
-            "needed": "Nothing needed right now. 🎉<small>Type above to add, or open "
+            "needed": "Nothing to do! 🍿 Grab popcorn and watch a movie.<small>Type above to add, or open "
                       "<a href='/?v=all'>📋 Items</a> and tap ＋.</small>",
-            "mine": "Nothing assigned to you." if req.me else "Pick who you are on the Team tab.",
+            "mine": "Nothing on your plate. Look busy anyway. 😎" if req.me else "Pick who you are on the Team tab.",
             "all": "The list is empty. Type something above to start."}[view]))
     return page(req, data, {"needed": "Todo", "mine": "Mine", "all": "Items"}[view],
                 "".join(body), view)
