@@ -34,6 +34,9 @@ STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 # ---- text, links, dates ----------------------------------------------
 
+TODO_KINDS = ("project", "event")
+
+
 def h(s):
     return escape(str(s if s is not None else ""), quote=True)
 
@@ -433,7 +436,7 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
     order = {k["key"]: k["sort"] for k in data["types"]}
     tags = sorted((data["tag"][t] for t in it["tag_ids"] if t in data["tag"] and t != hide_tag),
                   key=lambda t: (order.get(t["kind"], 99), t["name"].lower()))
-    chips = "".join(chip(t["name"], t["color"]) for t in tags)
+    chips = "".join(chip(t["name"], t["color"]).replace("<span ", f'<span data-k="{h(t["kind"])}" ', 1) for t in tags)
     owner = data["person"].get(it["assigned_to"])
     if owner and not hide_owner:          # the Family tag: who is getting it (last, like its type)
         chips += chip(owner["name"], owner["color"])
@@ -466,10 +469,11 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
         lead = ""
         act = (f'<a class="act {kind}" href="{h(ask_link(back, kind, it["id"], anchor))}" '
                f'aria-label="{"Got it" if needed else "Need it"}: {h(it["name"])}">{"✓" if needed else "＋"}</a>')
+    quick = f' data-quick="{it["id"]}"' if tools else ""
     first = it["id"] not in shown
     shown.add(it["id"])
     out = (f'<li{f" id={anchor}" if first else ""} class="item{" needed" if needed else ""}{" big" if big else ""}">'
-           f'{lead}<a class="main" href="/item/{it["id"]}?{urlencode({"back": back})}">'
+           f'{lead}<a class="main"{quick} href="/item/{it["id"]}?{urlencode({"back": back})}">'
            f'<span class="name">{h(it["name"])}{tail}</span><small class="meta">{item_meta(it, data)}</small>'
            f'{f"<span class=chips>{chips}</span>" if chips else ""}</a>{act}</li>')
     if first and not select and ask[1] == it["id"] and ask[0] in ("need", "done"):
@@ -822,6 +826,38 @@ def bought_page(req, data, log):
 
 # ---- one item ----------------------------------------------------------
 
+def pick_one(data, kind, picked):
+    """Store/Category: a plain dropdown that opens on the current choice."""
+    return (f'<select class="pickone" name="tag:{h(kind)}" aria-label="{h(kind)}">'
+            f'<option value="">— none —</option>' + "".join(
+                f'<option value="{h(t["name"])}"{" selected" if t["id"] in picked else ""}>{h(t["name"])}</option>'
+                for t in data["tags"] if t["kind"] == kind) + '</select>')
+
+
+def quick_panel(req, data, it):
+    """Tap a row on Items: this small box opens right under it. Store + Category + Save, More… for the rest."""
+    back = safe_back(req.q1("back"), "/?v=all").split("#")[0] + f"#i{it['id']}"
+    picked = set(it["tag_ids"])
+    only = req.q1("k")   # tapped a tag on the row → just that type's dropdown
+    types = {t["key"]: t for t in tag_types(data)}
+    kinds = [only] if only in types else ["shop", "category"]
+    old = req.q1("old")  # projects/events: the one tapped is the one you change
+    cells = ""
+    for k in kinds:
+        t = types[k]
+        if k in TODO_KINDS:
+            mine = [x for x in data["tags"] if x["kind"] == k]
+            sel = (f'<select class="pickone" name="tag:{h(k)}"><option value="">— none —</option>' + "".join(
+                f'<option value="{h(x["name"])}"{" selected" if x["name"] == old else ""}>{h(x["name"])}</option>'
+                for x in mine) + '</select>')
+            cells += f'<label>{h(t["icon"])} {h(t["name"])}{sel}</label>{hidden("old", old)}'
+        else:
+            cells += f'<label>{h(t["icon"])} {h(t["name"])}{pick_one(data, k, picked)}</label>'
+    return (f'<form class="qpanel" method="post" action="/item/{it["id"]}/place">{hidden("back", back)}'
+            f'<div class="{"two" if len(kinds) > 1 else "one"}">{cells}</div><div class="qacts"><button class="btn go mini">Save</button>'
+            f'<a class="btn ghost mini" href="/item/{it["id"]}?{urlencode({"back": back})}">More…</a></div></form>')
+
+
 def item_page(req, data, it, events):
     ask, back = parse_ask(req), safe_back(req.q1("back"))
     me_url = f'/item/{it["id"]}?{urlencode({"back": back})}'
@@ -858,11 +894,7 @@ def item_page(req, data, it, events):
                 f'<label class="tick" style="--cc:{h(t["color"])}"><input type="checkbox" name="tag:{h(kind)}" '
                 f'value="{h(t["name"])}"{" checked" if t["id"] in picked else ""}><span>{h(t["name"])}</span></label>'
                 for t in mine) + '</div>')
-        # Store/Category: a plain dropdown that opens on the current choice.
-        return (f'<select class="pickone" name="tag:{h(kind)}" aria-label="{h(kind)}">'
-                f'<option value="">— none —</option>' + "".join(
-                    f'<option value="{h(t["name"])}"{" selected" if t["id"] in picked else ""}>{h(t["name"])}</option>'
-                    for t in mine) + '</select>')
+        return pick_one(data, kind, picked)
     # On Todo: owner / priority / date / projects / events are THIS Todo entry's (this time only).
     # Not on Todo: they are the item's DEFAULTS, copied onto the next Todo entry.
     own = it["assigned_to"] if needed else it.get("default_owner")
@@ -875,13 +907,33 @@ def item_page(req, data, it, events):
         f'<option value="{p["id"]}"{" selected" if p["id"] == own else ""}>{h(p["name"])}</option>'
         for p in data["people"])
 
-    def tag_block(t):
-        picked = picked_todo if t["key"] in ("project", "event") else set(it["tag_ids"])
-        return (f'<div class="lbl">{h(t["icon"])} {h(t["name"])}</div><div class="ticks">{ticks(t["key"], picked)}</div>'
-                f'<label>New {h(t["name"].lower())} <input name="new_{h(t["key"])}" '
-                f'placeholder="{h("e.g. " + t["example"]) if t["example"] else "type a name"}"></label>')
-    item_types = [t for t in tag_types(data) if t["key"] not in ("project", "event")]
-    todo_types = [t for t in tag_types(data) if t["key"] in ("project", "event")]
+    def tag_panel(t):
+        """One tag type: what it is now, and pick or type a new one. Nothing else."""
+        k, kname = t["key"], t["name"].lower()
+        multi = k in TODO_KINDS
+        picked = picked_todo if multi else set(it["tag_ids"])
+        mine = [x for x in data["tags"] if x["kind"] == k]
+        cur = [x for x in mine if x["id"] in picked]
+        if multi:   # projects/events: keep ticked to keep, untick to drop; add one more below
+            now = "".join(f'<label class="tick" style="--cc:{h(x["color"])}"><input type="checkbox" name="tag:{h(k)}" '
+                          f'value="{h(x["name"])}" checked><span>{h(x["name"])}</span></label>' for x in cur) or '<i>none</i>'
+            pick = (f'<select name="tag:{h(k)}"><option value="">— add a {h(kname)} —</option>'
+                    + "".join(f'<option value="{h(x["name"])}">{h(x["name"])}</option>' for x in mine if x not in cur)
+                    + '</select>')
+        else:
+            now = f'<b>{h(cur[0]["name"])}</b>' if cur else '<i>none</i>'
+            pick = pick_one(data, k, picked)
+        return (f'<div class="tpanel" data-k="{h(k)}"><div class="tnow">Current: {now}</div>'
+                f'<label>New {h(kname)} {pick}</label>'
+                f'<input name="new_{h(k)}" aria-label="Type a new {h(kname)}" '
+                f'placeholder="or type a new {h(kname)}…"></div>')
+    types = tag_types(data)
+    show_css = "".join(f'.tagpick:has(.ttr[value="{h(t["key"])}"]:checked) .tpanel[data-k="{h(t["key"])}"]{{display:block}}'
+                       for t in types)
+    tagpick = (f'<style>{show_css}</style><div class="tagpick"><div class="ttabs">' + "".join(
+        f'<label><input class="ttr" type="radio" name="_tt" value="{h(t["key"])}"{" checked" if i == 0 else ""}>'
+        f'<span>{h(t["icon"])} {h(t["name"])}</span></label>' for i, t in enumerate(types))
+        + '</div>' + "".join(tag_panel(t) for t in types) + '</div>')
     todo_title = ("On Todo now <small>(this time only)</small>" if needed
                   else "When it goes on Todo <small>(defaults)</small>")
     edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3>The item</h3>'
@@ -890,14 +942,13 @@ def item_page(req, data, it, events):
             f'{" checked" if it.get("organic") else ""}> 🌿 Organic</label>'
             f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="the vine ones">'
             f'{h(it["notes"])}</textarea></label>'
-            + "".join(tag_block(t) for t in item_types)
+            + tagpick
             + f'<h3 class="todohead">{todo_title}</h3>'
             f'<div class="two"><label>Who does it <select name="assigned_to">{people}</select></label>'
             f'<label>Priority <select name="priority">{popts}</select></label></div>'
             + (f'<div class="two"><label>How much <input name="quantity" value="{h(it["quantity"])}" placeholder="2 lbs" '
                f'maxlength="60"></label><label>Finish by <input type="date" name="due" value="{h(it["due"] or "")}"></label></div>'
                if needed else "")
-            + "".join(tag_block(t) for t in todo_types)
             + '<button class="btn go">Save</button></form>')
 
     labels = {"needed": "＋ Needed", "done": "✓ Got", "cancelled": "✕ Not needed", "assigned": "🙋 Assigned"}

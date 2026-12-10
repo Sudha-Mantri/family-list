@@ -177,6 +177,10 @@ def act(conn, req, path):
                                              if k.startswith("new_")},
                                    organic=req.f1("organic") == "1")
                 return back_to(req, "Saved ✓", evs)
+            if what == "place":
+                db.set_place(conn, item_id, {k[4:]: v[0] for k, v in req.form.items() if k.startswith("tag:")},
+                             req.f1("old"))
+                return back_to(req, f"{name}: saved ✓")
             if what == "rename":
                 return back_to(req, f"Renamed to {db.rename_item(conn, item_id, req.f1('name'))}")
             if what == "star":
@@ -270,6 +274,11 @@ def show(conn, req, path):
         if item:
             return views.item_page(req, data, item, db.history(conn, item["id"]))
         raise Redirect("/?err=" + "That+item+no+longer+exists.")
+    m = re.fullmatch(r"/item/(\d+)/quick", path)
+    if m:
+        item = next((i for i in data["items"] if i["id"] == int(m.group(1))), None)
+        if item:
+            return views.quick_panel(req, data, item)
     m = re.fullmatch(r"/shop/(\d+)", path)
     if m:
         tid = int(m.group(1))

@@ -284,6 +284,20 @@ def add_tags(db, item_id, names, kind=None):
             db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tid))
 
 
+def set_place(db, item_id, values, old=""):
+    """The Items row's quick box. values = {kind: name}. Store/Category (…): ONE per item, replaced.
+    Project/Event: the tapped one (old) is swapped for the new one (or dropped if none)."""
+    for kind, name in values.items():
+        if kind in TODO_KINDS:
+            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN (SELECT id FROM tags WHERE kind=? AND name=?)",
+                       (item_id, kind, old or ""))
+        else:
+            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN (SELECT id FROM tags WHERE kind=?)",
+                       (item_id, kind))
+        if clean(name, required=False):
+            db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tag_id(db, name, kind)))
+
+
 def log(db, item_id, typ, person, note="", prev=None):
     return db.execute(
         "INSERT INTO events(item_id,type,by_person,at,note,prev) VALUES(?,?,?,?,?,?)",
@@ -421,7 +435,12 @@ def save_item(db, item_id, name, quantity, notes, tags, assigned_to, person,
             if clean(n, required=False):
                 picked.append(tag_id(db, n, kind))
     kind_of = {r[0]: r[1] for r in db.execute("SELECT id, kind FROM tags")}
-    item_part = [t for t in picked if kind_of.get(t) not in TODO_KINDS]
+    # ONE store, ONE category (…) per item: a typed new one wins over the dropdown
+    one = {}
+    for t in picked:
+        if kind_of.get(t) not in TODO_KINDS:
+            one[kind_of.get(t)] = t
+    item_part = list(one.values())
     todo_part = [t for t in picked if kind_of.get(t) in TODO_KINDS]
     db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN "
                "(SELECT id FROM tags WHERE kind NOT IN ('project','event'))", (item_id,))

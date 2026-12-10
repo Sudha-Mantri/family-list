@@ -153,3 +153,23 @@ document.addEventListener("click", function (e) {
   var li = b.closest("li"); if (li) li.classList.add("leaving");
   setTimeout(function () { b.form.requestSubmit ? b.form.requestSubmit(b) : (b.form.action = b.formAction, b.form.submit()); }, 650);
 });
+
+// 9. Items: tap a row's name → a small Store/Category box opens right under it (tap again to close).
+document.addEventListener("click", function (e) {
+  var a = e.target.closest("a.main[data-quick]");
+  if (!a) return;
+  e.preventDefault();
+  var li = a.closest("li"), open = li.nextElementSibling;
+  if (open && open.classList.contains("qrow")) { open.remove(); return; }
+  document.querySelectorAll("li.qrow").forEach(function (x) { x.remove(); });
+  var back = location.pathname + location.search + "#" + (li.id || "");
+  var chip = e.target.closest(".chip[data-k]"), k = chip ? chip.dataset.k : "";
+  fetch("/item/" + a.dataset.quick + "/quick?k=" + k + "&old=" + encodeURIComponent(chip ? chip.textContent : "") + "&back=" + encodeURIComponent(back))
+    .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+    .then(function (html) {
+      var q = document.createElement("li");
+      q.className = "qrow"; q.innerHTML = html;
+      li.after(q);
+    })
+    .catch(function () { location.href = a.href; });
+});
