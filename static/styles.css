@@ -697,3 +697,38 @@ html.dark:root:root .ttabs input:checked + span { border-right: 0; }
 html:root:root form.edit .btn.go:not(.idle), html.dark:root:root form.edit .btn.go:not(.idle) {
   color: var(--list-text); background: transparent; border: 2.5px solid #1F7A4D; }
 html.dark:root:root form.edit .btn.go { border-color: #2F9E63; }
+/* TAB SELECTION (option 2): chosen tab + card = white outline (dark) / black (light); other tabs = grey boxes. Green stays for buttons only. */
+html:root:root .ttabs span { background: #F2F2F7; color: #6C6C70; border: 1px solid #D1D1D6; border-radius: 10px; margin-right: 8px; font-weight: 500; }
+html:root:root .ttabs input:checked + span { background: var(--list-row); color: #000; font-weight: 700;
+  border: 2px solid #000; border-right: 2px solid var(--list-row); border-radius: 10px 0 0 10px; margin-right: -2px; position: relative; z-index: 2; }
+html:root:root .tpanel { background: var(--list-row); border: 2px solid #000; }
+html.dark:root:root .ttabs span { background: transparent; color: #8E8E93; border-color: #3A3A3C; }
+html.dark:root:root .ttabs input:checked + span { background: #1C1C1E; color: #FFF; border-color: #FFF; border-right-color: #1C1C1E; }
+html.dark:root:root .tpanel { background: #1C1C1E; border-color: #FFF; }
+html.dark:root:root .tpanel select, html.dark:root:root .tpanel input { background: #2C2C2E; }
+html:root:root .tpanel select, html:root:root .tpanel input { background: #F2F2F7; }
+html.dark:root:root .ttabs input:checked + span, html.dark:root:root .tpanel { border-color: #8E8E93; } html.dark:root:root .ttabs input:checked + span { border-right-color: #1C1C1E; }
+html:root:root .ttabs input:checked + span, html:root:root .tpanel { border-color: #8E8E93; } html:root:root .ttabs input:checked + span { border-right-color: var(--list-row); } html.dark:root:root .ttabs input:checked + span { border-right-color: #1C1C1E; }
+/* tag card: two lines, each with its instruction on the left */
+html:root:root .tpanel .trow { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin-top: 8px; }
+html:root:root .tpanel .trow > span { font-size: 14px; color: var(--list-soft); }
+html:root:root .tpanel .trow select, html:root:root .tpanel .trow input { width: 100%; margin: 0; }
+html:root:root .tagpick { grid-template-columns: 112px 1fr; } html:root:root .ttabs { width: 112px; } html:root:root .ttabs span { overflow: hidden; text-overflow: ellipsis; }
+/* one-line fields (label left, box right) — same as the tag card's Pick / or type */
+html:root:root form.edit > .trow { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin: 0 0 8px; }
+html:root:root form.edit > .trow > span { font-size: 14px; color: var(--list-soft); }
+html:root:root form.edit > .trow input { width: 100%; margin: 0; }
+/* card titles sit ON the top border (half in, half out), near the left */
+html:root:root .box.ihead, html:root:root form.box.edit { position: relative; overflow: visible; margin-top: 26px; --boxbg: var(--card); }
+html:root:root .box.ihead.needed { --boxbg: var(--amber); }
+html:root:root .legend { position: absolute; top: 0; left: 14px; transform: translateY(-50%); margin: 0; padding: 0 8px;
+  line-height: 1.3; background: linear-gradient(to bottom, var(--page) 50%, var(--boxbg) 50%); border-radius: 6px; }
+html:root:root h2.legend { font-size: 22px; }
+html:root:root h3.legend { font-size: 17px; }
+html:root:root .ititle { justify-content: flex-end; min-height: 34px; }
+html:root:root form.box.edit { padding-top: 18px; }
+html:root:root .box.hist { position: relative; overflow: visible; margin-top: 26px; padding-top: 18px; --boxbg: var(--card); }
+/* Delete sits ON the top border, at the right (like the title on the left) */
+html:root:root .ihead .legend-r { position: absolute; top: 0; right: 14px; transform: translateY(-50%); margin: 0;
+  background: linear-gradient(to bottom, var(--page) 50%, var(--boxbg) 50%); padding: 3px 10px; font-size: 13px; }
+html:root:root .ititle { min-height: 10px; }

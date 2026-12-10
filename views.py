@@ -891,8 +891,8 @@ def item_page(req, data, it, events):
                       "Yes, delete forever", danger=True, small="Tip: Archive hides it but keeps the history.")
 
     head = (btn_link(back, "‹ Back", "back")
-            + f'<section class="box ihead{" needed" if needed else ""}"><div class="ititle"><h2>{h(it["name"])}</h2>'
-            + btn_link(ask_link(me_url, "delete", it["id"]), "🗑 Delete item", "btn ghost red mini") + '</div>'
+            + f'<section class="box ihead{" needed" if needed else ""}"><div class="ititle"><h2 class="legend">{h(it["name"])}</h2>'
+            + btn_link(ask_link(me_url, "delete", it["id"]), "🗑 Delete from Items", "btn ghost red mini legend-r") + '</div>'
             f'<div class="meta metarow"><span>{item_meta(it, data)}</span>'
             + (f'<span class="added">Added {when(it["requested_at"])} by {h(pname(data, it["requested_by"]))}</span>' if needed else "")
             + '</div>'
@@ -937,9 +937,9 @@ def item_page(req, data, it, events):
             now = f'<b>{h(cur[0]["name"])}</b>' if cur else '<i>none</i>'
             pick = pick_one(data, k, picked)
         return (f'<div class="tpanel" data-k="{h(k)}"><div class="tnow">Current: {now}</div>'
-                f'<label>New {h(kname)} {pick}</label>'
-                f'<input name="new_{h(k)}" aria-label="Type a new {h(kname)}" '
-                f'placeholder="or type a new {h(kname)}…"></div>')
+                f'<label class="trow"><span>Pick</span>{pick}</label>'
+                f'<label class="trow"><span>or type</span><input name="new_{h(k)}" aria-label="Type a new {h(kname)}" '
+                f'placeholder="a new {h(kname)}"></label></div>')
     types = tag_types(data)
     show_css = "".join(f'.tagpick:has(.ttr[value="{h(t["key"])}"]:checked) .tpanel[data-k="{h(t["key"])}"]{{display:block}}'
                        for t in types)
@@ -949,10 +949,10 @@ def item_page(req, data, it, events):
         + '</div>' + "".join(tag_panel(t) for t in types) + '</div>')
     todo_title = ("On Todo now <small>(this time only)</small>" if needed
                   else "When it goes on Todo <small>(defaults)</small>")
-    edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}'
-            f'<label>Name <input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
-            f'<label>Notes <textarea name="notes" rows="2" maxlength="1000" placeholder="Add any extra notes (optional)">'
-            f'{h(it["notes"])}</textarea></label>'
+    edit = (f'<form class="box edit" method="post" action="{act}save">{hidden("back", me_url)}<h3 class="legend">Details</h3>'
+            f'<label class="trow"><span>Name</span><input name="name" value="{h(it["name"])}" required maxlength="200"></label>'
+            f'<label class="trow"><span>Notes</span><input name="notes" value="{h(it["notes"])}" maxlength="1000" '
+            f'placeholder="Add notes if any"></label>'
             + tagpick
             + f'<h3 class="todohead">{todo_title}</h3>'
             f'<div class="two"><label>Who does it <select name="assigned_to">{people}</select></label>'
@@ -971,7 +971,7 @@ def item_page(req, data, it, events):
                  if e["type"] == "assigned" else f' · “{h(e["note"])}”' if e["note"] else "")
         return (f'<li><span><b>{labels.get(e["type"], h(e["type"]))}</b>{extra}</span>'
                 f'<small>{h(pname(data, e["by_person"]))} · {day(local(e["at"]))} {clock(local(e["at"]))}</small></li>')
-    history = (f'<section class="box hist"><h3>History</h3>'
+    history = (f'<section class="box hist"><h3 class="legend">History</h3>'
                f'<ul>{"".join(map(hist_row, events)) or "<li>No history yet.</li>"}</ul></section>')
 
     tools = ('<div class="box acts">'
