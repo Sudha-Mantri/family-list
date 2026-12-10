@@ -265,3 +265,14 @@ document.addEventListener("click", function (e) {
   main.querySelector(".name").insertAdjacentHTML("afterend", '<span class="notebox"></span>');
   main.querySelector(".notebox").textContent = i.dataset.note;
 }, true);
+
+// 13. Tapping a bottom tab: it lights up and ⏳ shows AT ONCE, while the page loads.
+document.addEventListener("click", function (e) {
+  var a = e.target.closest(".tabbar a.ev");
+  if (!a || e.metaKey || e.ctrlKey) return;
+  document.querySelectorAll(".tabbar a.ev.on").forEach(function (x) { x.classList.remove("on"); });
+  a.classList.add("on");
+  var x = document.getElementById("hourglass");
+  if (!x) { x = document.createElement("div"); x.id = "hourglass"; x.textContent = "⏳"; document.body.appendChild(x); }
+});
+window.addEventListener("pageshow", function () { var x = document.getElementById("hourglass"); if (x) x.remove(); });

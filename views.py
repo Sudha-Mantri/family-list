@@ -246,7 +246,8 @@ TAB_ICONS = {
 def tabbar(req, data, tab):
     live = [i for i in data["items"] if i["status"] == "needed" and not i["archived"]]
     mine = sum(1 for i in live if req.me and i["assigned_to"] == req.me)
-    home = (lambda v: link(req, "/", v=v)) if req.path == "/" else (lambda v: f"/?v={v}")
+    # a tab keeps your Group by, but NEVER the search (q) or one-off settings
+    home = (lambda v: link(req, "/", v=v, q=None, sel=None, stay=None)) if req.path == "/" else (lambda v: f"/?v={v}")
     ic = TAB_ICONS
     tabs = [("needed", home("needed"), ic["needed"], "Todo", len(live)),
             ("bought", "/bought", ic["bought"], "Done", 0),
@@ -790,7 +791,8 @@ def search_results(req, data, q):
         out.append(add_form(f'Add {h(" · ".join(extras))} to <b>{h(exact["name"])}</b>?',
                             '<button class="btn ghost" name="do" value="list">Yes, update it</button>'))
     if hits:
-        out.append(list_box(rows(data, hits, parse_ask(req), set(), link(req)), f"Found {len(hits)}"))
+        out.append(list_box(rows(data, hits, parse_ask(req), set(), link(req), tools=True),   # same row as Items
+                            f"Found {len(hits)}"))
     elif not name:
         out.append(empty("Nothing found."))
     out.append('<p class="center"><a href="/">✕ Clear search</a></p>')
