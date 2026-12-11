@@ -193,7 +193,7 @@ def act(conn, req, path):
                 return back_to(req, "Saved ✓", evs)
             if what == "place":
                 db.set_place(conn, item_id, {k[4:]: v[0] for k, v in req.form.items() if k.startswith("tag:")},
-                             req.f1("old"))
+                             req.f1("old"), todo_only=req.f1("todo") == "1")
                 return back_to(req, f"{name}: saved ✓")
             if what == "rename":
                 return back_to(req, f"Renamed to {db.rename_item(conn, item_id, req.f1('name'))}")

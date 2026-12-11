@@ -483,7 +483,8 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
         lead = ""
         act = (f'<a class="act {kind}" href="{h(ask_link(back, kind, it["id"], anchor))}" '
                f'aria-label="{"Got it" if needed else "Need it"}: {h(it["name"])}">{"✓" if needed else "＋"}</a>')
-    quick = f' data-quick="{it["id"]}"' if tools else ""
+    quick = (f' data-quick="{it["id"]}"' if tools else
+             f' data-quick="{it["id"]}" data-todo="1"' if needed and not select else "")   # Todo: tap a tag → swap / none
     first = it["id"] not in shown
     shown.add(it["id"])
     cat = tools and not select
@@ -929,7 +930,8 @@ def quick_panel(req, data, it):
         else:
             cells += pick_one(data, k, picked)
     # just the dropdown(s): picking a choice saves it (✎ on the row is the full page)
-    return (f'<form class="qpanel" method="post" action="/item/{it["id"]}/place">{hidden("back", back)}'
+    todo = hidden("todo", "1") if req.q1("todo") == "1" else ""   # from a Todo row: projects/events change this Todo entry only
+    return (f'<form class="qpanel" method="post" action="/item/{it["id"]}/place">{hidden("back", back)}{todo}'
             f'<div class="{"two" if len(kinds) > 1 else "one"}">{cells}</div></form>')
 
 

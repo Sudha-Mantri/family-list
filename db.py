@@ -284,18 +284,38 @@ def add_tags(db, item_id, names, kind=None):
             db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tid))
 
 
-def set_place(db, item_id, values, old=""):
-    """The Items row's quick box. values = {kind: name}. Store/Category (…): ONE per item, replaced.
-    Project/Event: the tapped one (old) is swapped for the new one (or dropped if none)."""
+def set_place(db, item_id, values, old="", todo_only=False):
+    """A row's quick box. values = {kind: name}. Store/Category (…): ONE per item, replaced.
+    Project/Event: the tapped one (old) is swapped for the new one (or dropped if none).
+    todo_only (tapped on a Todo row): projects/events change that Todo entry only; Items keeps its own."""
     for kind, name in values.items():
-        if kind in TODO_KINDS:
-            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN (SELECT id FROM tags WHERE kind=? AND name=?)",
-                       (item_id, kind, old or ""))
-        else:
-            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN (SELECT id FROM tags WHERE kind=?)",
-                       (item_id, kind))
+        if kind in TODO_KINDS:   # same code as Select → Apply
+            set_multi(db, item_id, kind, add=[name], drop=[old or ""], todo_only=todo_only)
+            continue
+        db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN (SELECT id FROM tags WHERE kind=?)",
+                   (item_id, kind))
         if clean(name, required=False):
             db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tag_id(db, name, kind)))
+
+
+def set_multi(db, item_id, kind, add=(), drop=(), copy=False, todo_only=False):
+    """Projects/Events — the ONE code for the row dropdowns and Select → Apply.
+    Items is the master: an item on Todo now gets the same add / drop on its current Todo entry.
+    copy=True (Apply): its existing projects/events also go onto its Todo entry.
+    todo_only=True (a Todo row's chip): just that Todo entry; Items keeps its own."""
+    tables = ("todo_tags",) if todo_only else \
+        ("item_tags", "todo_tags") if get_item(db, item_id)["status"] == "needed" else ("item_tags",)
+    for n in drop:
+        for tb in tables:
+            db.execute(f"DELETE FROM {tb} WHERE item_id=? AND tag_id IN (SELECT id FROM tags WHERE kind=? AND name=?)",
+                       (item_id, kind, n))
+    for n in add:
+        if clean(n, required=False):
+            for tb in tables:
+                db.execute(f"INSERT OR IGNORE INTO {tb} VALUES(?,?)", (item_id, tag_id(db, n, kind)))
+    if copy and len(tables) == 2:
+        db.execute("INSERT OR IGNORE INTO todo_tags SELECT it.item_id, it.tag_id FROM item_tags it "
+                   "JOIN tags t ON t.id=it.tag_id WHERE it.item_id=? AND t.kind=?", (item_id, kind))
 
 
 def log(db, item_id, typ, person, note="", prev=None):
@@ -504,13 +524,8 @@ def bulk_item(db, item_id, one, add, drop, owner="", priority="", quantity="", n
     add / drop = {project/event kind: [names]} → added to / taken off the item (others stay)
     owner / priority → the item's defaults for Todo ("0" = Anyone / normal)."""
     set_place(db, item_id, {k: v for k, v in one.items() if v})
-    for k, names in add.items():
-        for n in names:
-            db.execute("INSERT OR IGNORE INTO item_tags VALUES(?,?)", (item_id, tag_id(db, n, k)))
-    for k, names in drop.items():
-        for n in names:
-            db.execute("DELETE FROM item_tags WHERE item_id=? AND tag_id IN (SELECT id FROM tags WHERE kind=? AND name=?)",
-                       (item_id, k, n))
+    for k in TODO_KINDS:   # same code as the row dropdown
+        set_multi(db, item_id, k, add=add.get(k, ()), drop=drop.get(k, ()), copy=True)
     if owner != "":
         db.execute("UPDATE items SET default_owner=? WHERE id=?", (person_or_none(db, owner if owner != "0" else None), item_id))
     if priority != "":

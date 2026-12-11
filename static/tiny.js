@@ -252,7 +252,7 @@ document.addEventListener("click", function (e) {
   document.querySelectorAll("li.qrow").forEach(function (x) { x.remove(); });
   var back = location.pathname + location.search + "#" + (li.id || "");
   var chip = e.target.closest(".chip[data-k]"), k = chip ? chip.dataset.k : "";
-  fetch("/item/" + a.dataset.quick + "/quick?k=" + k + "&old=" + encodeURIComponent(chip ? chip.textContent : "") + "&back=" + encodeURIComponent(back))
+  fetch("/item/" + a.dataset.quick + "/quick?k=" + k + "&old=" + encodeURIComponent(chip ? chip.textContent : "") + (a.dataset.todo ? "&todo=1" : "") + "&back=" + encodeURIComponent(back))
     .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
     .then(function (html) {
       var q = document.createElement("li");
