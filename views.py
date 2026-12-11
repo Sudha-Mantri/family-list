@@ -633,7 +633,9 @@ def selbox(req, select, cls=""):
 
 
 def filters(req, data, group, tf, pf, select):
-    seg = "".join(f'<a class="{"on" if group == g else ""}" href="{h(link(req, g=g))}">{label}</a>'
+    if group == "fav":   # bubbled favorites: the tab you came from stays lit
+        group = req.q1("was") if req.q1("was") in dict(groups(data, "all")) else "category"
+    seg = "".join(f'<a class="{"on" if group == g else ""}" href="{h(link(req, g=g, was=None))}">{label}</a>'
                   for g, label in groups(data, req.q1("v", "needed")))
     picked = [data["tag"][t]["name"] for t in tf if t in data["tag"]] + \
         [pname(data, p, "Anyone") for p in pf]
@@ -708,7 +710,7 @@ def home(req, data):
     if select:
         body.append(bulk_box(req, data))
     if view == "all" and not select:     # Select mode: only the Select panel's buttons, nothing to confuse
-        body.append(fav_bar(data, back, bubbled=group == "fav"))
+        body.append(fav_bar(req, data, back, group))
     for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=False):
         extra = f'<span class="count">{len(its)}</span>'
         if shop_tid and view != "all":    # 🛒 = this store's shopping page
@@ -735,8 +737,9 @@ def home(req, data):
                 "".join(body), view)
 
 
-def fav_bar(data, back, bubbled=False):
-    """Items tab: ★ Bubble up N favorites (favorites first, then the rest) ⇄ Unbubble; one tap puts every ★ favorite on Todo."""
+def fav_bar(req, data, back, group):
+    """Items tab: ★ Bubble up N favorites (favorites first, then the rest) ⇄ Unbubble = back to the tab you were on;
+    one tap puts every ★ favorite on Todo."""
     favs = [i for i in data["items"] if i.get("starred") and not i["archived"]]
     if not favs:
         return ('<div class="favbar"><span>☆ Star the things you buy every time. '
@@ -744,8 +747,9 @@ def fav_bar(data, back, bubbled=False):
     left = sum(1 for i in favs if i["status"] != "needed")
     btn = (button_form("/favs/need", back, f"＋ Add all {left} to Todo", "btn")
            if left else '<span class="favdone">All on Todo ✓</span>')
-    show = (btn_link("/?v=all", "Unbubble", "btn ghost favshow") if bubbled else
-            btn_link("/?v=all&g=fav", f"★ Bubble up {plural(len(favs), 'favorite')}", "btn ghost favshow"))
+    was = req.q1("was") if req.q1("was") in dict(groups(data, "all")) else "category"
+    show = (btn_link(link(req, g=was, was=None), "Unbubble favorites", "btn ghost favshow") if group == "fav" else
+            btn_link(link(req, g="fav", was=group), f"★ Bubble up {plural(len(favs), 'favorite')}", "btn ghost favshow"))
     return f'<div class="favbar">{show}{btn}</div>'
 
 
