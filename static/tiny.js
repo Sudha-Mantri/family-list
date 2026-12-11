@@ -13,7 +13,9 @@
 (function () {
   // 1. live refresh — ONLY the tab you are looking at checks (every 5 s);
   //    hidden tabs never check; when you come back to a tab it checks at once (⏳ while it updates).
-  var v = document.body.dataset.version;
+  // version = how many changes the website has had. Your own in-place saves are counted (MY.n);
+  // only changes BEYOND yours (someone else's) reload the page — so your own tap never makes it jump.
+  var v = +document.body.dataset.version;
   function busy(on) {
     var x = document.getElementById("hourglass");
     if (on && !x) { x = document.createElement("div"); x.id = "hourglass"; x.textContent = "⏳"; document.body.appendChild(x); }
@@ -23,7 +25,10 @@
     if (document.hidden || document.querySelector(".confirm") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if (show) busy(true);
     fetch("/version", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (now) {
-      if (now && now !== v) { busy(true); location.reload(); } else busy(false);
+      now = +now;
+      if (now > v + MY.n) { busy(true); location.reload(); return; }
+      if (!MY.flying && now === v + MY.n) { v = now; MY.n = 0; }
+      busy(false);
     }).catch(function () { busy(false); });
   }
   setInterval(function () { check(false); }, 5000);
@@ -202,13 +207,20 @@
   });
 })();
 
+// your own in-place saves: counted from the moment you tap (see 1. live refresh)
+var MY = { n: 0, flying: 0 };
+function myStart() { MY.n++; MY.flying++; }
+function myEnd(ok) { MY.flying--; if (!ok) MY.n--; }
+
 // send a row's form without reloading the page; then the row fades out and is removed
 function sendRow(b, li, url, after) {
   var f = b.form, body = new URLSearchParams(new FormData(f));
   if (li) li.classList.add("leaving");
+  myStart();
   fetch(url, { method: "POST", body: body, credentials: "same-origin", redirect: "manual" })
     .then(function (r) {
       if (!(r.ok || r.type === "opaqueredirect")) throw 0;
+      myEnd(true);
       setTimeout(function () {
         if (!li) return;
         var box = li.closest(".grp"), cnt = box && box.querySelector(".count");
@@ -217,7 +229,7 @@ function sendRow(b, li, url, after) {
         if (after) after();
       }, 500);
     })
-    .catch(function () { location.reload(); });
+    .catch(function () { myEnd(false); location.reload(); });
 }
 
 // 8. Todo ✕ / ✓: mark turns color, row fades and goes — no page reload.
@@ -289,9 +301,10 @@ document.addEventListener("click", function (e) {
     if (!on && fav) fav.remove();
   }
   // redirect "manual": don't make the website build a whole page we'd throw away
+  myStart();
   fetch(was.act, { method: "POST", body: body, credentials: "same-origin", redirect: "manual" })
-    .then(function (r) { if (!(r.ok || r.type === "opaqueredirect")) throw 0; })
-    .catch(function () { b.className = was.cls; b.innerHTML = was.html; f.action = was.act; alert("Didn't save — try again."); })
+    .then(function (r) { if (!(r.ok || r.type === "opaqueredirect")) throw 0; myEnd(true); })
+    .catch(function () { myEnd(false); b.className = was.cls; b.innerHTML = was.html; f.action = was.act; alert("Didn't save — try again."); })
     .then(function () { delete b.dataset.busy; });
 });
 
