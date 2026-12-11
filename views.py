@@ -585,7 +585,7 @@ def groups(data, view="needed"):
     types = [(t["key"], t["name"]) for t in tag_types(data)]
     order = ["shop", "priority", "person", "category", "event", "none", "project"]
     if view == "all":   # Items = the whole catalog (no Owner/Priority)
-        order = ["shop", "category", "fav", "event", "none", "project"]
+        order = ["shop", "category", "event", "none", "project"]
     fixed = dict(types) | {"person": "Owner", "priority": "Priority", "fav": "★ Favorites", "none": "None"}
     first = [(k, fixed[k]) for k in order if k in fixed]
     extra = [] if view == "all" else [t for t in types if t[0] not in ("shop", "priority", "person", "category", "event", "project")]
