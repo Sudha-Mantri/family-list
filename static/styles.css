@@ -850,3 +850,4 @@ html:root:root .tpanel > .trow:first-child { margin-top: 0; align-items: start; 
 html:root:root .tpanel > .trow:first-child > span { padding-top: 3px; }
 html:root:root .tpanel .tnow { margin: 0; padding-top: 2px; }
 html:root:root .tpanel .tnow .mlist { margin: 0; }
+html:root:root .tpanel .mlist:empty::before { content: "none"; font-style: italic; color: var(--list-soft); }
