@@ -250,7 +250,7 @@ def tabbar(req, data, tab):
     live = [i for i in data["items"] if i["status"] == "needed" and not i["archived"]]
     mine = sum(1 for i in live if req.me and i["assigned_to"] == req.me)
     # a tab keeps your Group by, but NEVER the search (q) or one-off settings
-    home = (lambda v: link(req, "/", v=v, q=None, sel=None, stay=None, t=None, p=None)) if req.path == "/" else (lambda v: f"/?v={v}")
+    home = (lambda v: link(req, "/", v=v, q=None, sel=None, stay=None, t=None, p=None, fav=None)) if req.path == "/" else (lambda v: f"/?v={v}")
     ic = TAB_ICONS
     tabs = [("needed", home("needed"), ic["needed"], "Todo", len(live)),
             ("bought", "/bought", ic["bought"], "Done", 0),
@@ -584,8 +584,8 @@ def groups(data, view="needed"):
     those only mean something on Todo."""
     types = [(t["key"], t["name"]) for t in tag_types(data)]
     order = ["shop", "priority", "person", "category", "event", "none", "project"]
-    if view == "all":   # Items = the whole catalog: only Store / Category make sense there
-        order = ["shop", "category", "fav", "none"]
+    if view == "all":   # Items = the whole catalog (no Owner/Priority)
+        order = ["shop", "category", "fav", "event", "none", "project"]
     fixed = dict(types) | {"person": "Owner", "priority": "Priority", "fav": "★ Favorites", "none": "None"}
     first = [(k, fixed[k]) for k in order if k in fixed]
     extra = [] if view == "all" else [t for t in types if t[0] not in ("shop", "priority", "person", "category", "event", "project")]
@@ -698,6 +698,9 @@ def home(req, data):
         items = [i for i in items if tf & set(i["tag_ids"])]
     if pf:
         items = [i for i in items if (i["assigned_to"] or 0) in pf]
+    only_fav = view == "all" and req.q1("fav") == "1"
+    if only_fav:
+        items = [i for i in items if i.get("starred")]
 
     body = [search_box()]
     if not data["people"]:
@@ -708,7 +711,7 @@ def home(req, data):
     if select:
         body.append(bulk_box(req, data))
     if view == "all" and not select:     # Select mode: only the Select panel's buttons, nothing to confuse
-        body.append(fav_bar(data, back))
+        body.append(fav_bar(req, data, back, only_fav))
     for key, title, color, its, shop_tid in group_items(items, group, data, tf, fav_first=False):
         extra = f'<span class="count">{len(its)}</span>'
         if shop_tid and view != "all":    # 🛒 = this store's shopping page
@@ -735,8 +738,8 @@ def home(req, data):
                 "".join(body), view)
 
 
-def fav_bar(data, back):
-    """Items tab: one tap puts every ★ favorite (the routine stuff) on Todo."""
+def fav_bar(req, data, back, only_fav=False):
+    """Items tab: ★ Show N favorites (only them) ⇄ Show all; one tap puts every ★ favorite on Todo."""
     favs = [i for i in data["items"] if i.get("starred") and not i["archived"]]
     if not favs:
         return ('<div class="favbar"><span>☆ Star the things you buy every time. '
@@ -744,7 +747,8 @@ def fav_bar(data, back):
     left = sum(1 for i in favs if i["status"] != "needed")
     btn = (button_form("/favs/need", back, f"＋ Add all {left} to Todo", "btn")
            if left else '<span class="favdone">All on Todo ✓</span>')
-    show = btn_link("/?v=all&g=fav", f"★ Show {plural(len(favs), 'favorite')}", "btn ghost favshow")
+    show = (btn_link(link(req, fav=None), "Show all", "btn ghost favshow") if only_fav else
+            btn_link(link(req, fav="1"), f"★ Show {plural(len(favs), 'favorite')}", "btn ghost favshow"))
     return f'<div class="favbar">{show}{btn}</div>'
 
 
