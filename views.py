@@ -567,8 +567,10 @@ def parse_quick(text, data):
     return " ".join(words).strip(), tags, person, pri
 
 
-def search_box(q=""):
-    return quick_box("/", "q", "Search or add… milk, laundry", "", method="get", value=q, cls="search")
+def search_box(q="", view="needed"):
+    """Search keeps the tab you're on (v): results look like THAT tab's rows (Todo: ✕ ✓, Items: ＋ ★)."""
+    return quick_box("/", "q", "Search or add… milk, laundry", "", method="get", value=q, cls="search",
+                     fields=hidden("v", view))
 
 
 # ---- home: Needed / Mine / Everything ---------------------------------
@@ -682,9 +684,9 @@ def todo_view(it, data):
 
 def home(req, data):
     q = req.q1("q").strip()
-    if q:
-        return page(req, data, "Search", search_box(q) + search_results(req, data, q))
     view = req.q1("v", "needed") if req.q1("v") in ("needed", "mine", "all") else "needed"
+    if q:
+        return page(req, data, "Search", search_box(q, view) + search_results(req, data, q, view), view)
     group = req.q1("g") if req.q1("g") in dict(groups(data, view)) or (view == "all" and req.q1("g") == "fav") else "category"
     tf = {int(x) for x in req.query.get("t", []) if x.isdigit()}
     pf = {int(x) for x in req.query.get("p", []) if x.isdigit()}
@@ -701,7 +703,7 @@ def home(req, data):
     if pf:
         items = [i for i in items if (i["assigned_to"] or 0) in pf]
 
-    body = [search_box()]
+    body = [search_box(view=view)]
     if not data["people"]:
         body.append(note('Welcome! First <a href="/people">add your team</a> (Papa, Mom…), then type things above.'))
     elif not req.me:
@@ -756,7 +758,7 @@ def fav_bar(req, data, back, group):
 FAV_WORDS = {"fav", "favs", "fave", "faves", "favorite", "favorites", "★", "☆", "star"}
 
 
-def search_results(req, data, q):
+def search_results(req, data, q, view="all"):
     name, tags, person, pri = parse_quick(q, data)
     low, tag_low = name.lower(), {t.lower() for t in tags}
 
@@ -795,11 +797,11 @@ def search_results(req, data, q):
         out.append(add_form(f'Add {h(" · ".join(extras))} to <b>{h(exact["name"])}</b>?',
                             '<button class="btn ghost" name="do" value="list">Yes, update it</button>'))
     if hits:
-        out.append(list_box(rows(data, hits, parse_ask(req), set(), link(req), tools=True),   # same row as Items
+        out.append(list_box(rows(data, hits, parse_ask(req), set(), link(req), tools=view == "all"),   # same row as the tab you're on
                             f"Found {len(hits)}"))
     elif not name:
         out.append(empty("Nothing found."))
-    out.append('<p class="center"><a href="/">✕ Clear search</a></p>')
+    out.append(f'<p class="center"><a href="/?v={h(view)}">✕ Clear search</a></p>')
     return "".join(out)
 
 

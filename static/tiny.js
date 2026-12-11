@@ -67,7 +67,7 @@
         var q = box.value.trim();
         if (q === last) return;
         last = q;
-        var url = q ? "/?q=" + encodeURIComponent(q) : home;
+        var url = q ? "/?" + new URLSearchParams(new FormData(form)).toString() : home;   // q + the tab you are on (v)
         fetch(url).then(function (r) { return r.text(); }).then(function (html) {
           if (box.value.trim() !== q) return;          // typed more meanwhile
           var doc = new DOMParser().parseFromString(html, "text/html");
