@@ -851,3 +851,7 @@ html:root:root .tpanel > .trow:first-child > span { padding-top: 3px; }
 html:root:root .tpanel .tnow { margin: 0; padding-top: 2px; }
 html:root:root .tpanel .tnow .mlist { margin: 0; }
 html:root:root .tpanel .mlist:empty::before { content: "none"; font-style: italic; color: var(--list-soft); }
+/* Select mode (Items): on Todo = the same green ✓, just shown, not tappable */
+html:root .item .act.selck { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+  border: 0; background: transparent; font-size: 30px; font-weight: 900; color: #1F9D55; pointer-events: none; }
+html.dark:root .item .act.selck { color: #34D27B; }

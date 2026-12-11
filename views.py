@@ -448,7 +448,8 @@ def item_row(data, it, ask, shown, back, select=False, big=False, hide_tag=None,
     if select:
         lead, act = (f'<input type="checkbox" class="pick" name="item" value="{it["id"]}" form="bulk" '
                      f'data-tags="{h("|".join(data["tag"][t]["kind"] + ":" + data["tag"][t]["name"] for t in it["tag_ids"] if t in data["tag"] and data["tag"][t]["kind"] in TODO_KINDS))}" '
-                     f'data-star="{1 if it.get("starred") else 0}" aria-label="Select {h(it["name"])}">'), ""
+                     f'data-star="{1 if it.get("starred") else 0}" aria-label="Select {h(it["name"])}">'), \
+            (f'<span class="act ontodo selck" title="On Todo">{I_CHECK}</span>' if needed and tools else "")
     elif not needed:
         # One tap: type how much (optional), tap ＋. Undo shows afterwards.
         lead = ""
