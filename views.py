@@ -183,7 +183,7 @@ def frame(title, body, right="", sub="", version=0, tabbar="", dark=False):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>{h(title)} · Roly-Poly</title>
+<title>Roly-Poly</title>
 <link rel="stylesheet" href="/static/styles.css?v={asset_v()}">
 <link rel="stylesheet" href="/static/dark.css?v={asset_v("dark.css")}">
 <link rel="manifest" href="/static/manifest.webmanifest">
@@ -587,10 +587,10 @@ def groups(data, view="needed"):
     then any other tag type you add. Items (the catalog) has no Owner/Priority:
     those only mean something on Todo."""
     types = [(t["key"], t["name"]) for t in tag_types(data)]
-    order = ["shop", "priority", "person", "category", "event", "none", "project"]
+    order = ["shop", "priority", "person", "asker", "category", "event", "none", "project"]
     if view == "all":   # Items = the whole catalog (no Owner/Priority)
         order = ["shop", "category", "event", "none", "project"]
-    fixed = dict(types) | {"person": "Owner", "priority": "Priority", "fav": "★ Favorites", "none": "None"}
+    fixed = dict(types) | {"person": "Owner", "asker": "Requester", "priority": "Priority", "fav": "★ Favorites", "none": "None"}
     first = [(k, fixed[k]) for k in order if k in fixed]
     extra = [] if view == "all" else [t for t in types if t[0] not in ("shop", "priority", "person", "category", "event", "project")]
     return first + extra
@@ -607,6 +607,11 @@ def group_items(items, group, data, tf, fav_first=False):
             buckets.setdefault(it["assigned_to"] or 0, []).append(it)
         order = [(p["id"], p["name"], p["color"]) for p in data["people"]] + [(0, "Anyone", "#999")]
         return [(f"p{k}", n, c, buckets[k], None) for k, n, c in order if k in buckets]
+    if group == "asker":  # Todo: who asked for it
+        for it in items:
+            buckets.setdefault(it["requested_by"] or 0, []).append(it)
+        order = [(p["id"], p["name"], p["color"]) for p in data["people"]] + [(0, "Nobody", "#999")]
+        return [(f"a{k}", n, c, buckets[k], None) for k, n, c in order if k in buckets]
     if group == "fav":    # Items: ★ favorites first, then the rest (only when you pick this)
         for it in items:
             buckets.setdefault(1 if it.get("starred") else 0, []).append(it)
